@@ -32,7 +32,9 @@ def cli(argv=None):
     )
     p.add_argument("--task", choices=("recall", "lm"), default="recall")
     p.add_argument("--id", required=True, help="Unique run ID, never overwritten")
-    p.add_argument("--gpu", choices=("A100-40GB", "H100!"), default="A100-40GB")
+    p.add_argument(
+        "--gpu", choices=("A100-40GB", "A100-80GB", "H100!"), default="A100-40GB"
+    )
     p.add_argument(
         "--hourly", type=float, help="Total estimated USD per GPU hour including host"
     )

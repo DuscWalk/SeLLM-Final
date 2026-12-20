@@ -90,6 +90,8 @@ def run(root, request, commit):
             raise ValueError(f"wrong device: {name}")
         if request["gpu"] == "A100-40GB" and result["env"]["gpu_bytes"] > 50 * 2**30:
             raise ValueError("unrequested A100-80GB upgrade")
+        if request["gpu"] == "A100-80GB" and result["env"]["gpu_bytes"] < 70 * 2**30:
+            raise ValueError("requested A100-80GB but received less memory")
         local = Path(os.getenv("TRITON_CACHE_DIR", "/tmp/gdn-kernels"))
         shared = root / "tuning" / request["gpu"].rstrip("!")
         result["tuning_restored"] = sync_tuning(local, shared, restore=True)

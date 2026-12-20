@@ -187,3 +187,11 @@ class Pipeline(unittest.TestCase):
             second = Path(tmp, "second")
             self.assertEqual(worker.sync_tuning(second, shared, restore=True), 1)
             self.assertEqual(worker.sync_tuning(second, shared, restore=True), 0)
+
+    def test_gpu_choices_preserved(self):
+        for gpu in ("A100-40GB", "A100-80GB", "H100!"):
+            spec = request_for(
+                cli(["pilot", "--task", "lm", "--id", "dry-lm", "--gpu", gpu])
+            )
+            self.assertEqual(spec["gpu"], gpu)
+            app_for(spec)
