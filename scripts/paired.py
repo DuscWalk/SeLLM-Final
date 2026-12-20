@@ -6,36 +6,66 @@ from dataclasses import asdict
 from pathlib import Path
 import json
 import gzip
+from hashlib import sha256
 import statistics
 
 import numpy as np
 
 from gdnlab.probes import evaluation_grid, evaluation_probes
-from gdnlab.evaluate import TEST_DIGEST, score
+from gdnlab.evaluate import TEST_DIGEST, score, flatten, update_hash
 
 ARCHS = ("add", "gated_add", "delta", "gated_delta", "softmax")
 SEEDS = (17, 29, 43)
 
 
-def validate_grid(results, split="test"):
-    """Check every label against the independent frozen generator and rescore."""
-    grid = list(evaluation_grid())
-    if len(results) != len(grid):
-        raise ValueError("incomplete grid")
-    for c, item in zip(grid, results, strict=True):
-        if item["condition"] != asdict(c):
-            raise ValueError("grid mismatch")
-        for row, p in zip(
-            item["answers"], evaluation_probes(c, split=split), strict=True
-        ):
-            if (p.a.label, p.b.label) != tuple(row[:2]) or (
-                c.changes and row[4] != p.control_a.label
-            ):
-                raise ValueError("label mismatch")
+def fixture(grid, split="test", source=evaluation_probes):
+    """Regenerate the labels and streaming input digest once per grid."""
+    h = sha256()
+    labels = []
+    for c in grid:
+        group = []
+        for p in source(c, split=split):
+            update_hash(h, flatten([p]))
+            group.append(
+                [p.a.label, p.b.label, *([p.control_a.label] if c.changes else [])]
+            )
+        if len(group) != c.samples:
+            raise ValueError("incomplete generator")
+        labels.append(group)
+    return h.hexdigest(), labels
+
+
+def validate_answers(answers, labels):
+    for group, truth in zip(answers, labels, strict=True):
+        for row, t in zip(group, truth, strict=True):
+            if len(row) != (7 if len(t) == 3 else 4) or t != [*row[:2], *row[4:5]]:
+                raise ValueError("label or row format mismatch")
             if not all(type(x) is int and 0 <= x < 512 for x in row):
                 raise ValueError("invalid token id")
+
+
+def validate_grid(raw, grid, split, digest):
+    if raw["sha256"] != digest or raw["split"] != split:
+        raise ValueError("not the frozen split")
+    answers = []
+    for c, item in zip(grid, raw["conditions"], strict=True):
+        if item["condition"] != asdict(c):
+            raise ValueError("grid mismatch")
         if score(c, item["answers"]) != item["metrics"]:
             raise ValueError("metric mismatch")
+        answers.append(item["answers"])
+    return answers
+
+
+def pack(blob, data):
+    payload = json.dumps(
+        data, separators=(",", ":"), sort_keys=True, allow_nan=False
+    ).encode()
+    blob.write_bytes(gzip.compress(payload, mtime=0))
+
+
+def unpack(blob):
+    return json.loads(gzip.decompress(blob.read_bytes()))
 
 
 def common_harm(rows, names):
@@ -105,15 +135,11 @@ def extract(paths):
             if name in data:
                 raise ValueError("multiple predictions for " + name)
             raw = json.loads(file.read_text())
-            if raw["sha256"] != TEST_DIGEST or raw["split"] != "test":
-                raise ValueError("not the frozen split")
-            results = raw["conditions"]
-            validate_grid(results)
-            data[name] = [item["answers"] for item in results]
+            data[name] = validate_grid(raw, evaluation_grid(), "test", TEST_DIGEST)
     return data
 
 
-def compute(data, output):
+def comparisons(data, grid):
     expected = {f"{a}-{s}" for a in ARCHS for s in SEEDS}
     if set(data) != expected:
         raise ValueError(
@@ -122,7 +148,7 @@ def compute(data, output):
     all_rows = []
     paired = []
     primary = []
-    for i, c in enumerate(evaluation_grid()):
+    for i, c in enumerate(grid):
         for s in SEEDS:
             rows = {a: data[f"{a}-{s}"][i] for a in ARCHS}
             common = common_harm(rows, ARCHS) if c.changes else None
@@ -140,6 +166,16 @@ def compute(data, output):
             )
             if i == 0:
                 primary.append(effects)
+    return all_rows, paired, primary
+
+
+def compute(data, output):
+    digest, labels = fixture(evaluation_grid())
+    if digest != TEST_DIGEST:
+        raise ValueError("test inputs changed")
+    for answers in data.values():
+        validate_answers(answers, labels)
+    all_rows, paired, primary = comparisons(data, evaluation_grid())
     table(output / "recall.csv", all_rows)
     table(output / "contrasts.csv", paired)
     summary = {k: aggregate([row[k] for row in primary]) for k in primary[0]}
@@ -161,25 +197,10 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     blob = args.output / "answers.json.gz"
-    if args.paths:
-        data = extract(args.paths)
-        payload = json.dumps(data, separators=(",", ":"), sort_keys=True).encode()
-        blob.write_bytes(gzip.compress(payload, mtime=0))
-    else:
-        data = json.loads(gzip.decompress(blob.read_bytes()))
-        template = [
-            [
-                [p.a.label, p.b.label, *([p.control_a.label] if c.changes else [])]
-                for p in evaluation_probes(c, split="test")
-            ]
-            for c in evaluation_grid()
-        ]
-        for name, answers in data.items():
-            for truth, group in zip(template, answers, strict=True):
-                for t, r in zip(truth, group, strict=True):
-                    if t != [r[0], r[1], *r[4:5]]:
-                        raise ValueError("label mismatch: " + name)
+    data = extract(args.paths) if args.paths else unpack(blob)
     print(json.dumps(compute(data, args.output), indent=2))
+    if args.paths:
+        pack(blob, data)
 
 
 if __name__ == "__main__":

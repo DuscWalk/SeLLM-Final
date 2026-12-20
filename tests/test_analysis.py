@@ -2,10 +2,41 @@ import unittest
 
 import numpy as np
 
-from scripts.paired import ARCHS, aggregate, common_harm, contrast, joint
+from gdnlab.probes import Condition
+from gdnlab.evaluate import evaluate
+from scripts.paired import (
+    ARCHS,
+    aggregate,
+    common_harm,
+    contrast,
+    joint,
+    fixture,
+    validate_answers,
+    validate_grid,
+)
 
 
 class PairedStatistics(unittest.TestCase):
+    def test_prediction_validation(self):
+        grid = [Condition(32, 512, 1, False, 2), Condition(8, 512, 0, True, 3)]
+        digest, labels = fixture(grid)
+        called = evaluate(lambda x: x[:, -1], split="test", grid=grid)
+        rows = validate_grid(called, grid, "test", digest)
+        validate_answers(rows, labels)
+        for col, v in [(0, 0), (4, 0), (2, 512), (2, -1), (2, False)]:
+            prev = rows[0][0][col]
+            rows[0][0][col] = v
+            with self.assertRaises(ValueError):
+                validate_answers(rows, labels)
+            rows[0][0][col] = prev
+        with self.assertRaises(ValueError):
+            validate_grid(called, grid, "dev", digest)
+        with self.assertRaises(ValueError):
+            validate_answers(rows[:-1], labels)
+        called["conditions"][0]["metrics"]["joint_accuracy"] = -1
+        with self.assertRaises(ValueError):
+            validate_grid(called, grid, "test", digest)
+
     def test_shared_eligible_and_paired_delta(self):
         perfect = [9, 2, 9, 2, 8, 8, 2]
         harmed = [9, 2, 9, 3, 8, 8, 2]
