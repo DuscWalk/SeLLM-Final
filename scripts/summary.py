@@ -38,8 +38,7 @@ def describe(row, metric, values):
 
 def aggregate_recall(rows):
     fields = ["arch", "keys", "length", "changes", "reset", "samples"]
-    if "writes" in rows[0]:
-        fields.append("writes")
+    fields.extend(field for field in ("writes", "tail_keys") if field in rows[0])
     for row, items in groups(rows, fields):
         for k in (
             "joint_accuracy",
@@ -52,7 +51,7 @@ def aggregate_recall(rows):
             "other_error_rate",
             "retention_accuracy",
         ):
-            if items[0].get(k):
+            if items[0].get(k) not in (None, ""):
                 describe(row, k, [float(r[k]) for r in items])
         for group, harmed in (
             ("harm", "harm_count"),
@@ -60,7 +59,7 @@ def aggregate_recall(rows):
             ("all5", "all5_harmed"),
         ):
             eligible = group + "_eligible"
-            if items[0].get(eligible):
+            if items[0].get(eligible) not in (None, ""):
                 row[harmed] = sum(int(r[harmed]) for r in items)
                 total = row[eligible] = sum(int(r[eligible]) for r in items)
                 row[group + "_pooled"] = row[harmed] / total if total else None

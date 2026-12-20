@@ -35,6 +35,7 @@ def cli(argv=None):
             "train",
             "test",
             "diagnose",
+            "diversity",
             "patch",
             "factor",
             "boundary",

@@ -41,6 +41,7 @@ class Plan:
             "train",
             "test",
             "diagnose",
+            "diversity",
             "patch",
             "factor",
             "boundary",
@@ -75,7 +76,7 @@ class Plan:
             raise ValueError("boundary replay needs an LM checkpoint")
         if self.mode in ("patch", "factor") and tuple(self.archs) != ("gated_delta",):
             raise ValueError("marker patching requires --archs gated_delta")
-        if self.mode in ("test", "diagnose", "patch", "factor") and (
+        if self.mode in ("test", "diagnose", "diversity", "patch", "factor") and (
             not self.source or self.task != "recall"
         ):
             raise ValueError("paired evaluation needs a recall checkpoint")

@@ -9,7 +9,7 @@ import torch.nn.functional as F
 
 from .evaluate import evaluate
 from .probes import ASK, KEYS, NOISE, RESET, VALUES, WRITE, Condition, evaluation_probes
-from .stress import pressure_grid, pressure_probes
+from .stress import diversity_grid, pressure_grid, pressure_probes
 from .train import digest_file, restore_model, to_device, write_json
 
 
@@ -122,13 +122,17 @@ def diagnose(plan, arch, seed, out, report, guard):
         guard()
         return model(to_device(x, "cuda"), queries=1)[:, 0].argmax(-1).tolist()
 
+    diversity = plan.mode == "diversity"
     result = {"model": stem, "weight_sha256": digest_file(path)}
     with torch.autocast("cuda", dtype=torch.bfloat16):
         # Matched models, seed and ID, four branches per condition.
         result["pressure"] = evaluate(
-            predict, split="test", grid=pressure_grid(), source=pressure_probes
+            predict,
+            split="test",
+            grid=diversity_grid() if diversity else pressure_grid(),
+            source=pressure_probes,
         )
-        if arch != "softmax":
+        if not diversity and arch != "softmax":
             result["gates"] = [gate_probe(model, 32, reset) for reset in (False, True)]
             if arch == "gated_delta":
                 grid = [
@@ -143,7 +147,8 @@ def diagnose(plan, arch, seed, out, report, guard):
                         result["interventions"][switch] = evaluate(
                             predict, split="dev", grid=grid
                         )
-    write_json(out / f"{stem}-diagnostic.json", result)
+    suffix = "diversity" if diversity else "diagnostic"
+    write_json(out / f"{stem}-{suffix}.json", result)
     summary = dict(
         model=stem,
         weight_sha256=result["weight_sha256"],

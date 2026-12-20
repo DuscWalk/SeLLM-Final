@@ -133,7 +133,7 @@ def run(root, request, commit):
                         from .patches import run_patch
 
                         entry = run_patch(plan, arch, seed, out, report, guard)
-                    elif plan.mode == "diagnose":
+                    elif plan.mode in ("diagnose", "diversity"):
                         from .diagnostics import diagnose
 
                         entry = diagnose(plan, arch, seed, out, report, guard)
