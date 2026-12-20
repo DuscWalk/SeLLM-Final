@@ -1,0 +1,42 @@
+# Course handout, local reading copies, private notes and provider settings
+/*.docx
+/papers/*.pdf
+/papers/text/
+/papers/.fetch-*/
+*.local.md
+*.local.toml
+.env
+.env.*
+!.env.example
+.modal.toml
+.modal/
+*.pem
+*.key
+
+# Python / tools
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# Only curated, small result tables/figures belong in the repository.
+/data/
+/checkpoints/
+/artifacts/
+/runs/
+/outputs/
+/wandb/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.nsys-rep
+*.log
