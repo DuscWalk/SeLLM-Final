@@ -1,0 +1,13 @@
+seed,patch,samples,eligible,both_flipped_a_correct
+17,natural,256,256,0
+17,forget_1,256,256,12
+17,forget_23,256,256,0
+17,beta_1,256,256,0
+29,natural,256,256,0
+29,forget_1,256,256,39
+29,forget_23,256,256,0
+29,beta_1,256,256,0
+43,natural,256,256,0
+43,forget_1,256,256,7
+43,forget_23,256,256,0
+43,beta_1,256,256,0
