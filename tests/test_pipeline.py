@@ -227,6 +227,27 @@ class Pipeline(unittest.TestCase):
                 self.assertTrue((y < 512).all())
             app_for(spec)
 
+    def test_unbound_initialization_is_the_only_training_change(self):
+        options = ["--task", "recall", "--gpu", "A100-80GB", "--id", "dry-abl"]
+        ref = request_for(cli(["train", *options]))
+        for mode, source in [("train", []), ("test", ["--source", "nobind-123"])]:
+            spec = request_for(cli([mode, *options, *source, "--no-bind-init"]))
+            self.assertEqual(ref["parameter_counts"], spec["parameter_counts"])
+            self.assertEqual(
+                spec["plan"],
+                dict(
+                    ref["plan"],
+                    mode=mode,
+                    source=source[-1] if source else "",
+                    init=False,
+                ),
+            )
+            plan = train.Plan(**spec["plan"])
+            for arch in plan.archs:
+                self.assertFalse(plan.config(arch).bind_init)
+                self.assertTrue(train.Plan(**ref["plan"]).config(arch).bind_init)
+            app_for(spec)
+
     def test_formal_lm_simulated(self):
         # Simulate the schedule and validation path, including a partial final batch.
         spec = request_for(
