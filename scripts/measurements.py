@@ -16,6 +16,7 @@ from gdnlab.evaluate import TEST_DIGEST, score
 from gdnlab.probes import evaluation_grid
 from scripts.archive import history_digest, load, require
 from scripts.diagnose import PRESSURE
+from scripts.boundaries import BOUNDARY
 from scripts.paired import ARCHS, SEEDS, table, unpack
 
 LM = ("softmax", "delta", "gated_delta")
@@ -312,7 +313,9 @@ def check_streams(headers, streams=False, stories=None):
 
 
 def compute(root, output, *, streams=False, stories=None, history=False):
-    runs = {n: load(root / "raw", n) for n in PILOTS + TRAIN + EVAL + (SPEED,)}
+    runs = {
+        n: load(root / "raw", n) for n in PILOTS + TRAIN + EVAL + (SPEED,) + BOUNDARY
+    }
     records = []
     for rid, d in runs.items():
         req, result = d["request.json"], d["result.json"]
@@ -374,7 +377,7 @@ def compute(root, output, *, streams=False, stories=None, history=False):
     table(output / "speed.csv", latency(runs[SPEED]["speed.json"]))
     table(output / "gpu_checks.csv", cuda_checks(runs))
     print(
-        f"Verified {len(headers)} final trainings, {len(curves)} validations, 6 streams, 48 checkpoint uses, 64 timing series."
+        f"Verified {len(headers)} final trainings, {len(curves)} validations, 6 streams, 48 synthetic checkpoint uses, 64 timing series."
     )
 
 
