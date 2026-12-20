@@ -17,7 +17,7 @@ python -m pip install -r requirements-analysis.txt
 python -m scripts.replay --figures outputs/figures
 ```
 
-`scripts.replay` 用临时目录重建结果，不读取原表作为计算输入。它核对 48 份合成预测文件的原始字节摘要、9 个末步语言模型的重评 NLL、39 次训练的步号和吞吐、历史采样分母、两套分析口径及 64 档计时，最后比较 28 份派生文件。`--figures` 才会另外写图。详见[结果字典](../results/README.md)。
+`scripts.replay` 用临时目录重建结果，不读取原表作为计算输入。它核对 51 份合成预测文件的原始字节摘要、9 个末步语言模型的重评 NLL、39 次训练的步号和吞吐、历史采样分母、两套分析口径及 64 档计时，最后比较 30 份派生文件。`--figures` 才会另外写图。详见[结果字典](../results/README.md)。
 
 可选严格模式：`python -m scripts.replay --history --streams` 重建历史 Python 源码摘要，并逐批重新生成合成训练流。`--history` 需要完整的原始 Git 历史，下载 ZIP 或浅克隆时省略。第 3 节处理完文本后可再加 `--stories data/stories` 重放三种子 LM 的打乱顺序和训练标签。重放只读 token，不会读入模型。
 
@@ -61,6 +61,7 @@ python -m scripts.cloud diagnose --task recall --id diag-123 --source recall-123
 python -m scripts.cloud train --task recall --id nobind-123 --no-bind-init --gpu A100-80GB --seconds 1400
 python -m scripts.cloud test --task recall --id test-nobind --source nobind-123 --no-bind-init --gpu A100-80GB --seconds 1100
 python -m scripts.cloud patch --task recall --id patch-123 --source recall-123 --archs gated_delta --gpu A100-80GB --seconds 360
+python -m scripts.cloud factor --task recall --id factor-123 --source recall-123 --archs gated_delta --gpu A100-80GB --seconds 420
 
 python -m scripts.cloud upload --id stories-v1
 python -m scripts.cloud pilot --task lm --id pilot-b02 --gpu A100-80GB --seconds 600
@@ -75,7 +76,7 @@ python -m scripts.cloud speed --task lm --id speed-a01 --gpu A100-80GB --seeds 1
 
 1. 安装完整依赖，按 [Modal 认证文档](https://modal.com/docs/guide)配置自己的工作区。在每次付费运行前检查 `modal profile current`、`modal billing rates`、`modal billing summary`、`modal app list`、`modal container list` 和剩余额度。不要把凭据写进仓库。
 2. 对已审阅计划的 **GPU 命令逐条**追加 `--execute --hourly <当次总美元时价>`。总时价含所选 GPU、2 CPU 核、8 GiB 内存。`upload` / `get` 仅需追加 `--execute`，涉及远端读写与持久化存储。`--seconds` 为运行超时，`--hourly` 用于估算，不构成支付上限；启动、镜像、存储等另计。可用 `python scripts/budget.py lm --gpu-hour 2.69 --budget 5 --tps 446619 220992 221845` 查看历史费率示例，不应将示例当成现价。
-3. 先验收预实验：实际型号、算子、缓存、用途匹配，损失有限，才继续。`learn` 是 512 步开发试跑；`train` 每个新配置独立从头开始。`speed` 不读取训练权重和语料。正式训练核对流摘要；`test/diagnose/patch/boundary` 载入训练卷末步文件，校验参数和种子；`--source` 指训练 ID，不指评测 ID。`test` 不选最佳开发步。
+3. 先验收预实验：实际型号、算子、缓存、用途匹配，损失有限，才继续。`learn` 是 512 步开发试跑；`train` 每个新配置独立从头开始。`speed` 不读取训练权重和语料。正式训练核对流摘要；`test/diagnose/patch/factor/boundary` 载入训练卷末步文件，校验参数和种子；`--source` 指训练 ID，不指评测 ID。`test` 不选最佳开发步。
 4. 每批到 `artifacts/<id>/` 检查 `request.json`、`events.jsonl`、`result.json`、`files.json`。`status=ok` 后核对摘要；退出后再次检查应用、容器和账单。默认下载小记录；要备份权重可用 `python -m scripts.cloud get --id lm-17 --weights --execute`。本项目已验证 39 个正式末步文件，公开仓库只保留哈希。若网络中断，先 `get` 已完成的同名运行；若 GPU 失败，保留失败记录、调查后用新 ID 重跑。不要重用部分写入目录。
 
 ## 5. 从新实验导出同口径结果
@@ -88,9 +89,10 @@ python -m scripts.paired artifacts/test-123 --output "$out"
 python -m scripts.paired artifacts/test-nobind --output "$out/nobind"
 python -m scripts.diagnose artifacts/diag-123 --output "$out"
 python -m scripts.patching artifacts/patch-123 --output "$out"
+python -m scripts.patching artifacts/factor-123 --factorial --output "$out"
 python -m scripts.archive --output "$out/raw" \
   artifacts/{pilot-a02,pilot-b02,learn-a01,recall-123,nobind-123,lm-17,lm-29-43} \
-  artifacts/{test-123,test-nobind,diag-123,patch-123,speed-a01,boundary-17,boundary-29-43}
+  artifacts/{test-123,test-nobind,diag-123,patch-123,factor-123,speed-a01,boundary-17,boundary-29-43}
 python -m scripts.measurements --root "$out" --streams --stories data/stories
 python -m scripts.summary --root "$out"
 python -m scripts.boundaries --root "$out"

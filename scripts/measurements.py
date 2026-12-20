@@ -23,7 +23,7 @@ from scripts.paired import ARCHS, SEEDS, table, unpack
 
 LM = ("softmax", "delta", "gated_delta")
 TRAIN = ("recall-123", "nobind-123", "lm-17", "lm-29-43")
-EVAL = ("test-123", "test-nobind", "diag-123", "patch-123")
+EVAL = ("test-123", "test-nobind", "diag-123", "patch-123", "factor-123")
 PILOTS = ("pilot-a02", "pilot-b02", "learn-a01")
 SPEED = "speed-a01"
 
@@ -324,7 +324,8 @@ def verify_evaluation(run, training, data):
                 require(r["pressure_sha256"] == PRESSURE, "pressure grid")
             else:
                 require(
-                    p["mode"] == "patch" and r["sha256"] == data[name]["sha256"],
+                    p["mode"] in ("patch", "factor")
+                    and r["sha256"] == data[name]["sha256"],
                     "patch grid",
                 )
 
@@ -393,6 +394,7 @@ def compute(root, output, *, streams=False, stories=None, history=False):
         "nobind/answers.json.gz",
         "diagnostics.json.gz",
         "patches.json.gz",
+        "factors.json.gz",
     )
     for name, file in zip(EVAL, blobs, strict=True):
         d = runs[name]
@@ -415,7 +417,7 @@ def compute(root, output, *, streams=False, stories=None, history=False):
     table(output / "speed.csv", latency(runs[SPEED]["speed.json"]))
     table(output / "gpu_checks.csv", cuda_checks(runs))
     print(
-        f"Verified {len(headers)} final trainings, {len(curves)} validations, 6 streams, 48 synthetic checkpoint uses, 64 timing series."
+        f"Verified {len(headers)} final trainings, {len(curves)} validations, 6 streams, 51 synthetic checkpoint uses, 64 timing series."
     )
 
 

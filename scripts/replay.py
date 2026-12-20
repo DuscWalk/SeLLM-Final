@@ -37,6 +37,7 @@ def rebuild(root, output, *, history=False, streams=False, stories=None):
         output,
     )
     patching.compute(paired.unpack(output / "patches.json.gz"), output)
+    patching.compute(paired.unpack(output / "factors.json.gz"), output, factorial=True)
     measurements.compute(
         output, output, history=history, streams=streams, stories=stories
     )
@@ -73,7 +74,7 @@ def compare(root, output):
                 f"{f}: mismatch",
             )
     print(
-        f"OK: {len(generated)} tables and summaries match. All 48 synthetic prediction files match GPU checksums byte for byte."
+        f"OK: {len(generated)} tables and summaries match. All 51 synthetic prediction files match GPU checksums byte for byte."
     )
 
 
