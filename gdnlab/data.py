@@ -58,6 +58,7 @@ def recall_batch(seed, step, stage=None, *, tokens=TOKENS):
         or t <= 0
         or tokens % t
         or not 1 <= q <= n <= 64
+        or (m and (m + 2 > n or q - min(m, q // 2) > n - m))
         or not 0 <= m <= n // 2
         or not 0 <= step
         or (extra and not m)

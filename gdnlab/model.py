@@ -238,6 +238,7 @@ class Network(nn.Module):
                     taps.zero_()
                     taps[0, :, -1] = taps[2, :, -1] = 1.0
                     taps[1, :, -2] = 1.0
+                    taps[1, :, -1] = 0.03  # avoid zero-norm keys at the left boundary
             if not m.attention:
                 init(m.beta.weight)
                 m.beta.bias.zero_()
