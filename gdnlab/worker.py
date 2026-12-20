@@ -125,7 +125,11 @@ def run(root, request, commit):
                     guard()
                     gc.collect()
                     torch.cuda.empty_cache()
-                    if plan.mode == "test":
+                    if plan.mode == "diagnose":
+                        from .diagnostics import diagnose
+
+                        entry = diagnose(plan, arch, seed, out, report, guard)
+                    elif plan.mode == "test":
                         entry = test_checkpoint(plan, arch, seed, out, report)
                     else:
                         entry = fit(plan, arch, seed, out, stories, report, guard)

@@ -27,13 +27,13 @@ def flatten(probes):
     ]
 
 
-def batches(condition, split, *, max_tokens=32768):
+def batches(condition, split, *, max_tokens=32768, source=evaluation_probes):
     per = 4 if condition.changes else 2
     n = max_tokens // (condition.length * per)
     if n < 1:
         raise ValueError("need space for one full probe")
     buf = []
-    for p in evaluation_probes(condition, split=split):
+    for p in source(condition, split=split):
         buf.append(p)
         if len(buf) == n:
             yield buf
@@ -77,13 +77,13 @@ def score(condition, answers):
     )
 
 
-def evaluate(predict, *, split, grid=None, max_tokens=32768):
+def evaluate(predict, *, split, grid=None, max_tokens=32768, source=evaluation_probes):
     """`predict` is a batch-of-token-IDs -> list-of-answers callable."""
     digest = sha256()
     results = []
     for c in evaluation_grid() if grid is None else grid:
         rows = []
-        for ps in batches(c, split, max_tokens=max_tokens):
+        for ps in batches(c, split, max_tokens=max_tokens, source=source):
             questions = flatten(ps)
             update_hash(digest, questions)
             raw = np.array([q.tokens for q in questions], dtype=np.int64)

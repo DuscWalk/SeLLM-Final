@@ -28,7 +28,17 @@ PACKAGES = (
 def cli(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "mode", choices=("pilot", "learn", "train", "test", "speed", "get", "upload")
+        "mode",
+        choices=(
+            "pilot",
+            "learn",
+            "train",
+            "test",
+            "diagnose",
+            "speed",
+            "get",
+            "upload",
+        ),
     )
     p.add_argument("--task", choices=("recall", "lm"), default="recall")
     p.add_argument("--id", required=True, help="Unique run ID, never overwritten")

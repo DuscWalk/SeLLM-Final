@@ -40,6 +40,7 @@ class Plan:
             "learn",
             "train",
             "test",
+            "diagnose",
             "speed",
         ):
             raise ValueError("unknown task/mode")
@@ -67,7 +68,9 @@ class Plan:
             raise ValueError("pilot: first + 10 warmups + 50 measured")
         if self.mode in ("pilot", "learn") and set(self.seeds).intersection(SEEDS):
             raise ValueError("development and formal seeds must differ")
-        if self.mode == "test" and (not self.source or self.task != "recall"):
+        if self.mode in ("test", "diagnose") and (
+            not self.source or self.task != "recall"
+        ):
             raise ValueError("paired evaluation needs a recall checkpoint")
         if self.source and (
             Path(self.source).name != self.source or self.source in (".", "..")
