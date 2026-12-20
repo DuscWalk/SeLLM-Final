@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import tempfile
@@ -7,7 +8,7 @@ from unittest.mock import patch, Mock
 
 import numpy as np
 
-from gdnlab.diagnostics import disable, gates_summary, partitions
+from gdnlab.diagnostics import diagnose, disable, gates_summary, partitions
 from gdnlab.evaluate import TEST_DIGEST, evaluate
 from gdnlab.probes import WRITE, KEYS, NOISE, RESET, make_probe
 from gdnlab.stress import pressure_grid, pressure_probes
@@ -87,6 +88,46 @@ class Diagnostics(unittest.TestCase):
         with disable(model, "decay"):
             self.assertFalse(mix.gated)
         self.assertTrue(mix.gated)
+
+    def test_diagnose_orchestration_with_stubs(self):
+        mixer = SimpleNamespace(gated=True, delta=True)
+        net = SimpleNamespace(blocks=[SimpleNamespace(mix=mixer)])
+        seen = []
+
+        def pretend(predict, *, split, grid, **kwargs):
+            seen.append((split, len(grid), mixer.gated, mixer.delta))
+            return {"sha256": "fixture"}
+
+        plan = Plan(
+            "diagnose", "recall", ("gated_delta",), (17,), 1024, 0.002, source="raw"
+        )
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch("gdnlab.diagnostics.restore_model") as restore,
+            patch("gdnlab.diagnostics.torch.autocast", return_value=nullcontext()),
+            patch("gdnlab.diagnostics.digest_file", return_value="checkpoint"),
+            patch(
+                "gdnlab.diagnostics.gate_probe",
+                side_effect=lambda model, k, reset: [k, reset],
+            ),
+            patch("gdnlab.diagnostics.evaluate", side_effect=pretend),
+        ):
+            restore.return_value.eval.return_value = net
+            result = diagnose(plan, "gated_delta", 17, Path(root), Mock(), Mock())
+            self.assertEqual(result["pressure_sha256"], "fixture")
+            raw = json.loads(Path(root, "gated_delta-17-diagnostic.json").read_text())
+            self.assertEqual(raw["gates"], [[32, False], [32, True]])
+            self.assertEqual(list(raw["interventions"]), ["none", "decay", "delta"])
+            self.assertEqual(
+                seen,
+                [
+                    ("test", 8, True, True),
+                    ("dev", 4, True, True),
+                    ("dev", 4, False, True),
+                    ("dev", 4, True, False),
+                ],
+            )
+            self.assertTrue(mixer.gated and mixer.delta)
 
     def test_checkpoint_reader_and_grid_export(self):
         with tempfile.TemporaryDirectory() as root:
