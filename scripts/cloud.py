@@ -244,7 +244,7 @@ def execute(a, req):
                 call.cancel(terminate_containers=True)
                 raise
     print(
-        f"GDN_DONE {a.id} status={result['status']} billed_window_upper_s={perf_counter() - start:.1f} worker_s={result['seconds']:.1f}",
+        f"GDN_DONE {a.id} status={result['status']} client_elapsed_s={perf_counter() - start:.1f} worker_s={result['seconds']:.1f}",
         flush=True,
     )
     info = fetch(volume, a.id, a.weights, result["files"])

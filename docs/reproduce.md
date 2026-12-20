@@ -10,6 +10,7 @@
 python -m scripts.example --reset
 python -m scripts.example --seed 29 --writes 128 --sample 39
 python -m scripts.example --seed 29 --writes 128 --sample 9
+python -m scripts.example --seed 29 --writes 128 --sample 39 --no-bind-init
 
 python3.13 -m venv .venv
 source .venv/bin/activate
@@ -17,7 +18,7 @@ python -m pip install -r requirements-analysis.txt
 python -m scripts.replay --figures outputs/figures
 ```
 
-`scripts.replay` 用临时目录重建结果，不读取原表作为计算输入。它核对 51 份合成预测文件的原始字节摘要、9 个末步语言模型的重评 NLL、39 次训练的步号和吞吐、历史采样分母、两套分析口径及 64 档计时，最后比较 30 份派生文件。`--figures` 才会另外写图。详见[结果字典](../results/README.md)。
+`scripts.replay` 用临时目录重建结果，不读取原表作为计算输入。它核对 69 份合成预测文件的原始字节摘要、9 个末步语言模型的重评 NLL、39 次训练的步号和吞吐、历史采样分母、两套分析口径及 64 档计时，最后比较 40 份派生文件。`--figures` 才会另外写图。详见[结果字典](../results/README.md)。
 
 可选严格模式：`python -m scripts.replay --history --streams` 重建历史 Python 源码摘要，并逐批重新生成合成训练流。`--history` 需要完整的原始 Git 历史，下载 ZIP 或浅克隆时省略。第 3 节处理完文本后可再加 `--stories data/stories` 重放三种子 LM 的打乱顺序和训练标签。重放只读 token，不会读入模型。
 
@@ -63,6 +64,10 @@ python -m scripts.cloud test --task recall --id test-nobind --source nobind-123 
 python -m scripts.cloud patch --task recall --id patch-123 --source recall-123 --archs gated_delta --gpu A100-80GB --seconds 360
 python -m scripts.cloud factor --task recall --id factor-123 --source recall-123 --archs gated_delta --gpu A100-80GB --seconds 420
 
+# 探索性复核：两项都用原无绑定检查点，不重训
+python -m scripts.cloud factor --task recall --id factor-nobind --source nobind-123 --no-bind-init --gpu A100-80GB --seconds 360 --archs gated_delta
+python -m scripts.cloud diagnose --task recall --id diagnose-nobind --source nobind-123 --no-bind-init --gpu A100-80GB --seconds 600
+
 python -m scripts.cloud upload --id stories-v1
 python -m scripts.cloud pilot --task lm --id pilot-b02 --gpu A100-80GB --seconds 600
 python -m scripts.cloud train --task lm --id lm-17 --gpu A100-80GB --seeds 17 --seconds 2100
@@ -88,11 +93,13 @@ out=outputs/replication
 python -m scripts.paired artifacts/test-123 --output "$out"
 python -m scripts.paired artifacts/test-nobind --output "$out/nobind"
 python -m scripts.diagnose artifacts/diag-123 --output "$out"
+python -m scripts.diagnose artifacts/diagnose-nobind --output "$out/nobind"
 python -m scripts.patching artifacts/patch-123 --output "$out"
 python -m scripts.patching artifacts/factor-123 --factorial --output "$out"
+python -m scripts.patching artifacts/factor-nobind --factorial --output "$out/nobind"
 python -m scripts.archive --output "$out/raw" \
   artifacts/{pilot-a02,pilot-b02,learn-a01,recall-123,nobind-123,lm-17,lm-29-43} \
-  artifacts/{test-123,test-nobind,diag-123,patch-123,factor-123,speed-a01,boundary-17,boundary-29-43}
+  artifacts/{test-123,test-nobind,diag-123,diagnose-nobind,patch-123,factor-123,factor-nobind,speed-a01,boundary-17,boundary-29-43}
 python -m scripts.measurements --root "$out" --streams --stories data/stories
 python -m scripts.summary --root "$out"
 python -m scripts.boundaries --root "$out"
@@ -108,6 +115,8 @@ python -m scripts.replay --root "$out" --figures "$out/figures"
 | H100 试跑 | 当前 FLA 对 Hopper + Triton 3.6 的 gated backward 有显式正确性保护，提前退出；[本地预检](../scripts/cloud.py)对这套组合拒绝启动递推训练。离线编译 SM90 不等于该反向路径通过。 |
 | 40 GB 申请收到 80 GB | 预实验在硬件检查退出；正式计算显式请求 A100-80GB。不同批次实际有 PCIe 与 SXM4 两种设备，[运行表](../results/runs.csv)逐批标明。整网测速在同一张 SXM4 上完成。 |
 | 单批过拟合与泛化 | 61 步固定批次上五组训练准确率都到 100%，但 Delta、GDN 在 32 对独立 8 键普通召回样本上均为 0%。改用随机新样本课程；开发种子 101 的主条件 64 对均通过后才冻结配置。 |
-| 主条件饱和 | 保持原终点、原末步和所有种子，另报[事前冻结的诊断](freeze.md)，以及事后提出的[单位置交换](followup.md)与[故事边界检验](boundary.md)。合成和 LM 在不同工作区并行；不根据对方结果改变超参。 |
+| 主条件饱和 | 保持原终点、原末步和所有种子，另报[事前冻结的诊断](freeze.md)，以及事后提出的[单位置交换与去绑定复核](followup.md)与[故事边界检验](boundary.md)。合成和 LM 在不同工作区并行；不根据对方结果改变超参。 |
 
 以上失败未作为零分或零延迟混入汇总。公开数值档案只含成功批次。具体验证设置和测量边界见[实现说明](implementation.md)。
+
+`tests/test_reproduction.py` 离线逐条解析第 4 节的演练命令，比较历史请求和计划参数，排除代码版本与源文件摘要（由 `--history` 另验）。`client_elapsed_s` 是客户端观察的调用时间，`worker_s` 是远端记录的工作时间；两者的起止点和时钟不同。历史客户端曾把前者写作 `billed_window_upper_s`，这个名称会误导：一次复核时客户端为 87.5 秒而远端为 127.5 秒。计费与额度以平台账单为准，性能指标使用同一设备侧计时。
