@@ -173,3 +173,17 @@ class Pipeline(unittest.TestCase):
                 self.assertEqual(events, [])
                 result = json.loads(Path(tmp, "test-run/result.json").read_text())
                 self.assertIn("simulated", result["reason"])
+
+    def test_no_binary_cache_transfer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp, "local")
+            shared = Path(tmp, "shared")
+            path = local / "ABCDEFG"
+            path.mkdir(parents=True)
+            (path / "kernel.cubin").write_bytes(b"compiled")
+            (path / "simple.autotune.json").write_text('{"configs_timings":[]}')
+            self.assertEqual(worker.sync_tuning(local, shared, restore=False), 1)
+            self.assertFalse((shared / path.name / "kernel.cubin").exists())
+            second = Path(tmp, "second")
+            self.assertEqual(worker.sync_tuning(second, shared, restore=True), 1)
+            self.assertEqual(worker.sync_tuning(second, shared, restore=True), 0)

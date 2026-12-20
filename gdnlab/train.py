@@ -61,6 +61,8 @@ class Plan:
             or self.validation_every < 1
         ):
             raise ValueError("invalid hyperparameters")
+        if self.mode == "speed" and len(self.seeds) != 1:
+            raise ValueError("one speed seed per run")
         if self.mode == "pilot" and self.steps != PILOT_STEPS:
             raise ValueError("pilot: first + 10 warmups + 50 measured")
         if self.mode in ("pilot", "learn") and set(self.seeds).intersection(SEEDS):

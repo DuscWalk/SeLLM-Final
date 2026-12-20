@@ -7,6 +7,8 @@ import importlib.metadata
 import json
 from pathlib import Path
 import platform
+import re
+import os
 from time import perf_counter
 import traceback
 
@@ -35,6 +37,25 @@ def hardware():
         precision="BF16 autocast, FP32 stored recurrent state and optimizer",
         torch_threads=torch.get_num_threads(),
     )
+
+
+def sync_tuning(local, shared, *, restore):
+    """Transfer timing JSON only. Never persist or restore executable binaries."""
+    count = 0
+    src, dst = (shared, local) if restore else (local, shared)
+    for item in src.glob("*/*.autotune.json"):
+        name = item.relative_to(src).as_posix()
+        if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_]+\.autotune\.json", name):
+            continue
+        if (dst / name).is_file():
+            continue
+        raw = item.read_bytes()
+        if "configs_timings" not in json.loads(raw):
+            continue
+        (dst / name).parent.mkdir(exist_ok=True, parents=True)
+        (dst / name).write_bytes(raw)
+        count += 1
+    return count
 
 
 def run(root, request, commit):
@@ -69,10 +90,23 @@ def run(root, request, commit):
             raise ValueError(f"wrong device: {name}")
         if request["gpu"] == "A100-40GB" and result["env"]["gpu_bytes"] > 50 * 2**30:
             raise ValueError("unrequested A100-80GB upgrade")
+        local = Path(os.getenv("TRITON_CACHE_DIR", "/tmp/gdn-kernels"))
+        shared = root / "tuning" / request["gpu"].rstrip("!")
+        result["tuning_restored"] = sync_tuning(local, shared, restore=True)
         commit()
         guard()
         if plan.mode == "pilot":
-            verify_cuda(report)
+            rules = tuple(
+                sorted(
+                    {
+                        a in ("delta", "gated_delta")
+                        for a in plan.archs
+                        if a != "softmax"
+                    }
+                )
+            )
+            verify_cuda(report, heads=plan.config(plan.archs[0]).heads, rules=rules)
+            sync_tuning(local, shared, restore=False)
             commit()
         if plan.mode == "speed":
             from .speed import benchmark
@@ -96,6 +130,7 @@ def run(root, request, commit):
                     result["completed"].append(entry)
                     write_json(out / "result.json", result)
                     commit()
+        result["tuning_added"] = sync_tuning(local, shared, restore=False)
         result["status"] = "ok"
     except Exception as exc:
         result["status"] = (

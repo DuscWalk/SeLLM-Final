@@ -70,6 +70,8 @@ def request_for(a):
         return {"action": a.mode, "id": a.id}
     choices = ARCHS if a.task == "recall" else LM_ARCHS
     seeds = (101,) if a.mode in ("pilot", "learn") else SEEDS
+    if a.mode == "speed":
+        seeds = (17,)
     steps = PILOT_STEPS if a.mode == "pilot" else (1024 if a.task == "recall" else 3052)
     lr = 0.002 if a.task == "recall" else 0.0015
     plan = Plan(
@@ -125,6 +127,7 @@ def app_for(req):
 
     @app.function(
         image=image,
+        env={"TRITON_CACHE_DIR": "/tmp/gdn-kernels"},
         gpu=req["gpu"],
         volumes={"/exp": volume},
         cpu=(2.0, 2.0),

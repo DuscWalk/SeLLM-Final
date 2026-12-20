@@ -17,20 +17,20 @@ def relative(x, y):
     return ((x - y).norm() / y.norm().clamp_min(1e-15)).item()
 
 
-def tensors(t, dk, dv, *, device="cpu", dtype=torch.float64, seed=19):
+def tensors(t, dk, dv, *, device="cpu", dtype=torch.float64, seed=19, heads=3):
     rng = torch.Generator(device=device).manual_seed(seed)
 
     def normal(*shape):
         return torch.randn(*shape, dtype=dtype, device=device, generator=rng)
 
-    shape = (2, t, 3)
+    shape = (2, t, heads)
     return (
         F.normalize(normal(*shape, dk), dim=-1),
         F.normalize(normal(*shape, dk), dim=-1),
         normal(*shape, dv),
         -normal(*shape).abs() / 20,
         normal(*shape).sigmoid(),
-        normal(2, 3, dv, dk),
+        normal(2, heads, dv, dk),
     )
 
 
@@ -95,13 +95,13 @@ def verify_adapter():
     return results
 
 
-def verify_cuda(report, *, include_fast=True):
+def verify_cuda(report, *, heads=4, rules=(False, True), include_fast=True):
     """Check the actual installed CUDA kernels, including their backward passes."""
     from .backend import fast
     from .decode import decode
 
-    for d in (False, True):
-        args = tensors(77, 64, 64, dtype=torch.float32, device="cuda")
+    for d in rules:
+        args = tensors(77, 64, 64, dtype=torch.float32, device="cuda", heads=heads)
         args = tuple(x.bfloat16() for x in args[:3]) + args[3:]
         single = tuple(x[:, 0] for x in args[:-1]) + (args[-1],)
         gold = step(*(x.float() for x in single), delta=d)
