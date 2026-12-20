@@ -226,3 +226,34 @@ class Pipeline(unittest.TestCase):
                 self.assertEqual(len(y), len(x))
                 self.assertTrue((y < 512).all())
             app_for(spec)
+
+    def test_formal_lm_simulated(self):
+        # Simulate the schedule and validation path, including a partial final batch.
+        spec = request_for(
+            cli(
+                [
+                    "train",
+                    "--task",
+                    "lm",
+                    "--gpu",
+                    "A100-80GB",
+                    "--id",
+                    "lm-17",
+                    "--seeds",
+                    "17",
+                    "--seconds",
+                    "2100",
+                ]
+            )
+        )
+        plan = train.Plan(**spec["plan"])
+        self.assertEqual(plan.steps, 3052)
+        self.assertEqual(plan.seeds, (17,))
+        self.assertEqual(plan.steps * TOKENS, 100007936)
+        self.assertEqual(plan.archs, ("softmax", "delta", "gated_delta"))
+        dummy = Mock()
+        for step in (0, 255, 256, 3051):
+            train.batch(plan, 17, step, dummy)
+            dummy.batch.assert_called_with(step)
+        self.assertAlmostEqual(train.schedule(3051, 3052, 0.0015), 0.00015)
+        app_for(spec)
