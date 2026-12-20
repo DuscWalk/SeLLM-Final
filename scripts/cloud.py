@@ -36,6 +36,7 @@ def cli(argv=None):
             "test",
             "diagnose",
             "patch",
+            "boundary",
             "speed",
             "get",
             "upload",

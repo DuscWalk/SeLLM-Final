@@ -42,6 +42,7 @@ class Plan:
             "test",
             "diagnose",
             "patch",
+            "boundary",
             "speed",
         ):
             raise ValueError("unknown task/mode")
@@ -69,6 +70,8 @@ class Plan:
             raise ValueError("pilot: first + 10 warmups + 50 measured")
         if self.mode in ("pilot", "learn") and set(self.seeds).intersection(SEEDS):
             raise ValueError("development and formal seeds must differ")
+        if self.mode == "boundary" and (not self.source or self.task != "lm"):
+            raise ValueError("boundary replay needs an LM checkpoint")
         if self.mode == "patch" and tuple(self.archs) != ("gated_delta",):
             raise ValueError("marker patching requires --archs gated_delta")
         if self.mode in ("test", "diagnose", "patch") and (

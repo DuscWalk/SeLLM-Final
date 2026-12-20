@@ -125,7 +125,11 @@ def run(root, request, commit):
                     guard()
                     gc.collect()
                     torch.cuda.empty_cache()
-                    if plan.mode == "patch":
+                    if plan.mode == "boundary":
+                        from .boundary import boundary
+
+                        entry = boundary(plan, arch, seed, out, stories, report, guard)
+                    elif plan.mode == "patch":
                         from .patches import run_patch
 
                         entry = run_patch(plan, arch, seed, out, report, guard)

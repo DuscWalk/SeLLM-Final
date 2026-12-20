@@ -70,7 +70,7 @@ def collect(path, output, history=False):
             "result.json",
             "speed.json",
             "events.jsonl",
-        ) or re.fullmatch(r"[a-z_]+-\d+\.jsonl", name):
+        ) or re.fullmatch(r"[a-z_]+-\d+(?:\.jsonl|-boundary\.json)", name):
             records[name] = raw.decode()
     blob = dict(manifest=files, records=records)
     req = decode(blob)["request.json"]
