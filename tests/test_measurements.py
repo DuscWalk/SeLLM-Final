@@ -7,6 +7,8 @@ import unittest
 from scripts.archive import decode, fingerprint, load
 from scripts.measurements import latency, train_tables, verify_evaluation
 from scripts.paired import unpack
+from scripts.boundaries import verify
+from scripts.summary import read
 
 
 ROOT = Path(__file__).resolve().parents[1] / "results"
@@ -42,6 +44,29 @@ class Measurements(unittest.TestCase):
         raw["delta-17.jsonl"][2]["step"] = 2
         with self.assertRaisesRegex(ValueError, "non-contiguous"):
             train_tables(raw)
+
+    def test_changed_prediction_with_unchanged_score(self):
+        run = load(ROOT / "raw", "test-123")
+        train = load(ROOT / "raw", "recall-123")
+        data = unpack(ROOT / "answers.json.gz")
+        row = data["softmax-17"][1][0]
+        row[2] = (row[2] + 1) % 512  # leave the primary condition untouched
+        with self.assertRaisesRegex(ValueError, "differs from GPU manifest"):
+            verify_evaluation(run, train, data)
+
+    def test_boundary_replay(self):
+        run = load(ROOT / "raw", "boundary-17")
+        models = {
+            r["arch"] + "-" + r["seed"]: r
+            for r in read(ROOT / "training.csv")
+            if r["group"] == "lm"
+        }
+        rows, heads = verify(run, models)
+        self.assertEqual(len(rows), 35)
+        self.assertEqual(len(heads), 64)
+        run["gated_delta-17-boundary.json"]["sums"]["natural"][0] += 1
+        with self.assertRaisesRegex(ValueError, "bin aggregation"):
+            verify(run, models)
 
     def test_weight_digest_mismatch(self):
         test = load(ROOT / "raw", "test-123")
