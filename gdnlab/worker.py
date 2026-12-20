@@ -129,7 +129,7 @@ def run(root, request, commit):
                         from .boundary import boundary
 
                         entry = boundary(plan, arch, seed, out, stories, report, guard)
-                    elif plan.mode == "patch":
+                    elif plan.mode in ("patch", "factor"):
                         from .patches import run_patch
 
                         entry = run_patch(plan, arch, seed, out, report, guard)

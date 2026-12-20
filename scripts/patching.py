@@ -6,20 +6,20 @@ from pathlib import Path
 
 import numpy as np
 
-from gdnlab.patches import PATCHES, samples
+from gdnlab.patches import FACTORS, FACTOR_ID, FIRST_ID, PATCHES, samples
 from gdnlab.probes import UNKNOWN
 from scripts.paired import SEEDS, pack, table, unpack
 
 
-def score_worlds(answers, targets):
-    if set(answers) != set(PATCHES):
+def score_worlds(answers, targets, modes=PATCHES):
+    if set(answers) != set(modes):
         raise ValueError("unexpected interventions")
     natural = np.asarray(answers["natural"])
     if natural.shape != targets.shape:
         raise ValueError("unmatched baseline")
     eligible = (natural[:, :, 1] == targets[:, :, 1]).all(axis=1)
     rows, transfers = [], []
-    for key in PATCHES:
+    for key in modes:
         pred = np.asarray(answers[key])
         if (
             pred.shape != targets.shape
@@ -58,8 +58,8 @@ def score_worlds(answers, targets):
     return rows, transfers
 
 
-def compute(data, output):
-    _, y, _, digest = samples()
+def compute(data, output, *, factorial=False):
+    _, y, _, digest = samples(FACTOR_ID if factorial else FIRST_ID)
     if set(data) != {f"gated_delta-{s}" for s in SEEDS}:
         raise ValueError("need all three models")
     rows, totals = [], []
@@ -72,11 +72,13 @@ def compute(data, output):
             or raw["targets"] != y.tolist()
         ):
             raise ValueError("patch fixture changed")
-        detail, transfer = score_worlds(raw["answers"], y)
+        detail, transfer = score_worlds(
+            raw["answers"], y, FACTORS if factorial else PATCHES
+        )
         rows.extend(dict(seed=s, **r) for r in detail)
         totals.extend(dict(seed=s, **r) for r in transfer)
-    table(output / "patching.csv", rows)
-    table(output / "transfers.csv", totals)
+    table(output / ("factorial.csv" if factorial else "patching.csv"), rows)
+    table(output / ("factor_transfers.csv" if factorial else "transfers.csv"), totals)
     print(
         f"Verified {len(rows)} gate transplants / natural baselines on {len(y)} held-out dev histories."
     )
@@ -86,17 +88,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", nargs="?", type=Path)
     parser.add_argument("--output", type=Path, default=Path("results"))
+    parser.add_argument("--factorial", action="store_true")
     args = parser.parse_args()
-    blob = args.output / "patches.json.gz"
+    blob = args.output / ("factors.json.gz" if args.factorial else "patches.json.gz")
+    suffix = "-factor.json" if args.factorial else "-patch.json"
     data = (
         {
-            p.name.removesuffix("-patch.json"): json.loads(p.read_text())
-            for p in args.path.glob("*-patch.json")
+            p.name.removesuffix(suffix): json.loads(p.read_text())
+            for p in args.path.glob("*" + suffix)
         }
         if args.path
         else unpack(blob)
     )
-    compute(data, args.output)
+    compute(data, args.output, factorial=args.factorial)
     if args.path:
         # Keep the worker's key order for byte-exact reconstruction.
         pack(blob, data, sort_keys=False)

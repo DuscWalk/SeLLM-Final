@@ -42,6 +42,7 @@ class Plan:
             "test",
             "diagnose",
             "patch",
+            "factor",
             "boundary",
             "speed",
         ):
@@ -72,9 +73,9 @@ class Plan:
             raise ValueError("development and formal seeds must differ")
         if self.mode == "boundary" and (not self.source or self.task != "lm"):
             raise ValueError("boundary replay needs an LM checkpoint")
-        if self.mode == "patch" and tuple(self.archs) != ("gated_delta",):
+        if self.mode in ("patch", "factor") and tuple(self.archs) != ("gated_delta",):
             raise ValueError("marker patching requires --archs gated_delta")
-        if self.mode in ("test", "diagnose", "patch") and (
+        if self.mode in ("test", "diagnose", "patch", "factor") and (
             not self.source or self.task != "recall"
         ):
             raise ValueError("paired evaluation needs a recall checkpoint")
