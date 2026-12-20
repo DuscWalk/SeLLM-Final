@@ -1,0 +1,22 @@
+{
+  "encoding": "gpt2-prefix8191",
+  "eos": 8191,
+  "revision": "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64",
+  "sources": {
+    "train": "6418d412de72888f52b5142c761ac21a582f7d1166f0bfbdb5f03ccfdec90443",
+    "valid": "6874bae9a4c1a4e7edcf0e53b86c17817e9cf881fc75ff2368da457b80c0585d"
+  },
+  "train": {
+    "documents_started": 443601,
+    "excluded_train_duplicates": 0,
+    "sha256": "70ac00d4b0251d0ded99bd861c4c6f0dfdebf42d44294492c800e05b80c1a5e6",
+    "tokens": 100007937
+  },
+  "valid": {
+    "documents_started": 27628,
+    "excluded_train_duplicates": 0,
+    "sha256": "f5e79173a9d7f2c48bb2176a952bfb7702e4d944cae466ca238f874e7aeb1bc5",
+    "tokens": 6190594
+  },
+  "vocab": 8192
+}
