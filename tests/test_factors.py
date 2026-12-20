@@ -7,6 +7,7 @@ import torch
 
 from gdnlab.ops import step
 from gdnlab.patches import FACTOR_ID, FACTORS, factor_hooks, samples
+from gdnlab.train import Plan
 from scripts.cloud import app_for, cli, request_for
 from scripts.oracles import respond
 
@@ -46,6 +47,24 @@ class FactorHooks(unittest.TestCase):
         self.assertEqual(spec["plan"]["seeds"], (17, 29, 43))
         app_for(spec)
         self.assertEqual(len({frozenset(fields) for fields in FACTORS.values()}), 16)
+
+    def test_nobind_followup_preserves_training_plan(self):
+        opts = ["--task", "recall", "--gpu", "A100-80GB", "--no-bind-init"]
+        trained = request_for(cli(["train", "--id", "nobind-123", *opts]))
+        for mode in ("factor", "diagnose"):
+            args = [mode, "--id", f"{mode}-nobind", "--source", trained["id"], *opts]
+            if mode == "factor":
+                args.extend(["--archs", "gated_delta"])
+            spec = request_for(cli(args))
+            app_for(spec)
+            plan = Plan(**spec["plan"])
+            for arch in plan.archs:
+                self.assertFalse(plan.config(arch).bind_init)
+                self.assertEqual(
+                    plan.config(arch), Plan(**trained["plan"]).config(arch)
+                )
+            for k in ("init", "lr", "seeds", "task", "steps"):
+                self.assertEqual(spec["plan"][k], trained["plan"][k])
 
     @torch.inference_mode()
     def test_swap_all_subsets_on_small_operator(self):
