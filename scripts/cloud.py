@@ -35,6 +35,7 @@ def cli(argv=None):
             "train",
             "test",
             "diagnose",
+            "patch",
             "speed",
             "get",
             "upload",

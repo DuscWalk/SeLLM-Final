@@ -125,7 +125,11 @@ def run(root, request, commit):
                     guard()
                     gc.collect()
                     torch.cuda.empty_cache()
-                    if plan.mode == "diagnose":
+                    if plan.mode == "patch":
+                        from .patches import run_patch
+
+                        entry = run_patch(plan, arch, seed, out, report, guard)
+                    elif plan.mode == "diagnose":
                         from .diagnostics import diagnose
 
                         entry = diagnose(plan, arch, seed, out, report, guard)

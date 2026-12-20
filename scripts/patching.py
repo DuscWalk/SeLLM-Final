@@ -1,0 +1,105 @@
+"""Score paired RESET/noise gate swaps. Exploratory, not part of the test set."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from gdnlab.patches import PATCHES, samples
+from gdnlab.probes import UNKNOWN
+from scripts.paired import SEEDS, pack, table, unpack
+
+
+def score_worlds(answers, targets):
+    if set(answers) != set(PATCHES):
+        raise ValueError("unexpected interventions")
+    natural = np.asarray(answers["natural"])
+    if natural.shape != targets.shape:
+        raise ValueError("unmatched baseline")
+    eligible = (natural[:, :, 1] == targets[:, :, 1]).all(axis=1)
+    rows, transfers = [], []
+    for key in PATCHES:
+        pred = np.asarray(answers[key])
+        if (
+            pred.shape != targets.shape
+            or pred.dtype.kind not in "ui"
+            or pred.min() < 0
+            or pred.max() >= 512
+        ):
+            raise ValueError("invalid answers")
+        a_ok = pred[:, :, 0] == targets[:, :, 0]
+        flip = pred[:, :, 1] == targets[:, ::-1, 1]
+        both = eligible & flip.all(axis=1) & a_ok.all(axis=1)
+        transfers.append(
+            dict(
+                patch=key,
+                samples=len(pred),
+                eligible=int(eligible.sum()),
+                both_flipped_a_correct=int(both.sum()),
+            )
+        )
+        for w, world in enumerate(("reset", "noise")):
+            b = pred[:, w, 1]
+            unknown = b == UNKNOWN
+            old = b == targets[:, 1, 1]
+            rows.append(
+                dict(
+                    patch=key,
+                    world=world,
+                    samples=len(b),
+                    accuracy_a=a_ok[:, w].mean(),
+                    b_unknown=unknown.mean(),
+                    b_old=old.mean(),
+                    b_other=(~unknown & ~old).mean(),
+                    joint_accuracy=(a_ok[:, w] & (b == targets[:, w, 1])).mean(),
+                )
+            )
+    return rows, transfers
+
+
+def compute(data, output):
+    _, y, _, digest = samples()
+    if set(data) != {f"gated_delta-{s}" for s in SEEDS}:
+        raise ValueError("need all three models")
+    rows, totals = [], []
+    for s in SEEDS:
+        name = f"gated_delta-{s}"
+        raw = data[name]
+        if (
+            raw["model"] != name
+            or raw["sha256"] != digest
+            or raw["targets"] != y.tolist()
+        ):
+            raise ValueError("patch fixture changed")
+        detail, transfer = score_worlds(raw["answers"], y)
+        rows.extend(dict(seed=s, **r) for r in detail)
+        totals.extend(dict(seed=s, **r) for r in transfer)
+    table(output / "patching.csv", rows)
+    table(output / "transfers.csv", totals)
+    print(
+        f"Verified {len(rows)} gate transplants / natural baselines on {len(y)} held-out dev histories."
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", nargs="?", type=Path)
+    parser.add_argument("--output", type=Path, default=Path("results"))
+    args = parser.parse_args()
+    blob = args.output / "patches.json.gz"
+    data = (
+        {
+            p.name.removesuffix("-patch.json"): json.loads(p.read_text())
+            for p in args.path.glob("*-patch.json")
+        }
+        if args.path
+        else unpack(blob)
+    )
+    compute(data, args.output)
+    if args.path:
+        pack(blob, data)
+
+
+if __name__ == "__main__":
+    main()

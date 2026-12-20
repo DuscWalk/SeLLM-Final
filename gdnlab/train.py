@@ -41,6 +41,7 @@ class Plan:
             "train",
             "test",
             "diagnose",
+            "patch",
             "speed",
         ):
             raise ValueError("unknown task/mode")
@@ -68,7 +69,9 @@ class Plan:
             raise ValueError("pilot: first + 10 warmups + 50 measured")
         if self.mode in ("pilot", "learn") and set(self.seeds).intersection(SEEDS):
             raise ValueError("development and formal seeds must differ")
-        if self.mode in ("test", "diagnose") and (
+        if self.mode == "patch" and tuple(self.archs) != ("gated_delta",):
+            raise ValueError("marker patching requires --archs gated_delta")
+        if self.mode in ("test", "diagnose", "patch") and (
             not self.source or self.task != "recall"
         ):
             raise ValueError("paired evaluation needs a recall checkpoint")
