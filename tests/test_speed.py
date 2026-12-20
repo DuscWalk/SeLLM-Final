@@ -1,4 +1,5 @@
 import unittest
+import weakref
 from unittest.mock import Mock, patch
 
 import torch
@@ -44,6 +45,32 @@ class Speed(unittest.TestCase):
         self.assertEqual(len(result["wall"]["raw_ms"]), 50)
         with self.assertRaises(ValueError):
             summarize_ms([0.0])
+
+    def test_previous_cache_released_before_prefill(self):
+        live = []
+
+        def fake(tokens, queries, cache):
+            b, t = tokens.shape
+            for layer in cache:
+                live.append(weakref.ref(layer))
+                layer.kv = (
+                    torch.empty(b, 8, t, 64, dtype=torch.bfloat16, device="meta"),
+                ) * 2
+
+        fake.cfg = Config.for_task("lm", "softmax")
+        with (
+            patch("gdnlab.speed.torch.Generator"),
+            patch(
+                "gdnlab.speed.torch.randint",
+                side_effect=lambda high, size, **kw: torch.empty(size, device="meta"),
+            ),
+        ):
+            it = network_cases(fake, 17)
+            next(it)  # prefill
+            next(it)  # prepares a cache for decoding
+            self.assertTrue(all(ref() is not None for ref in live) and live)
+            next(it)  # prefill, next shape
+            self.assertTrue(all(ref() is None for ref in live))
 
     def test_identical_prefix_not_growing(self):
         def fake(tokens, queries, cache):

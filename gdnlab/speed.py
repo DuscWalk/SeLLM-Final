@@ -143,7 +143,7 @@ def network_cases(model, seed):
             prefix = x[:, :-1].contiguous()
             token = x[:, -1:].contiguous()
 
-            def prefill():
+            def prefill(prefix=prefix):
                 cache = [Cache() for _ in range(cfg.layers)]
                 return model(prefix, queries=1, cache=cache), cache
 
@@ -154,15 +154,17 @@ def network_cases(model, seed):
                 cache_bytes=cache_bytes(cfg, batch, context),
             )
             yield dict(kind="prefill", **meta), prefill
-            _, cache = prefill()
+            cache = prefill()[1]
             if meta["cache_bytes"] != sum(c.nbytes() for c in cache):
                 raise AssertionError("cache size or precision mismatch")
 
-            def single(cache=cache):
+            def single(cache=cache, token=token):
                 return model(token, queries=1, cache=fork_cache(cache))
 
             yield dict(kind="decode", **meta), single
-            del cache
+            # Do not let a closure keep the last KV prefix alive while measuring
+            # the next shape (it would inflate that prefill's allocator baseline).
+            del cache, single, prefill, x, token, prefix
 
 
 @torch.inference_mode()
@@ -175,6 +177,7 @@ def benchmark(plan, out, report, guard, commit):
     def run_cases(it):
         for case, fn in it:
             result = measure(fn, guard)
+            del fn
             cases.append({**case, **result})
             report(
                 "speed",
