@@ -49,13 +49,14 @@ def decode(blob):
         result["status"] == "ok" and req["plan"] == result["plan"], "incomplete run"
     )
     require(result["seconds"] < req["seconds"], "overrun")
+    parsed["evaluation_s"] = blob.get("evaluation_s", {})
     parsed["manifest"] = files
     return parsed
 
 
 def collect(path, output, history=False):
     files = json.loads((path / "files.json").read_text())
-    records = {}
+    records, seconds = {}, {}
     for name, meta in files.items():
         require(re.fullmatch(r"[a-z0-9_-]+\.(jsonl?|pt)", name), "bad filename")
         f = path / name
@@ -72,7 +73,11 @@ def collect(path, output, history=False):
             "events.jsonl",
         ) or re.fullmatch(r"[a-z_]+-\d+(?:\.jsonl|-boundary\.json)", name):
             records[name] = raw.decode()
+        elif name.endswith("-test.json"):
+            seconds[name] = json.loads(raw)["seconds"]
     blob = dict(manifest=files, records=records)
+    if seconds:
+        blob["evaluation_s"] = seconds
     req = decode(blob)["request.json"]
     require(req["id"] == path.name, "run name mismatch")
     if (path / "submitted.json").exists():

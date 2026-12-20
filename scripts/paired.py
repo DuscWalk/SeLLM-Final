@@ -57,9 +57,9 @@ def validate_grid(raw, grid, split, digest):
     return answers
 
 
-def pack(blob, data):
+def pack(blob, data, *, sort_keys=True):
     payload = json.dumps(
-        data, separators=(",", ":"), sort_keys=True, allow_nan=False
+        data, separators=(",", ":"), sort_keys=sort_keys, allow_nan=False
     ).encode()
     blob.write_bytes(gzip.compress(payload, mtime=0))
 

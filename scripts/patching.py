@@ -98,7 +98,8 @@ def main():
     )
     compute(data, args.output)
     if args.path:
-        pack(blob, data)
+        # Keep the worker's key order for byte-exact reconstruction.
+        pack(blob, data, sort_keys=False)
 
 
 if __name__ == "__main__":

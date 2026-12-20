@@ -152,7 +152,8 @@ def main():
     data = extract(args.path) if args.path else unpack(blob)
     compute(data, unpack(args.output / "answers.json.gz"), args.output)
     if args.path:
-        pack(blob, data)
+        # Keep the worker's key order for byte-exact reconstruction.
+        pack(blob, data, sort_keys=False)
 
 
 if __name__ == "__main__":

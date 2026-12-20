@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+from dataclasses import asdict
 from functools import lru_cache
 from hashlib import sha256
 from itertools import product
@@ -14,8 +15,9 @@ import numpy as np
 from gdnlab.data import TOKENS, Stories, curriculum, recall_batch
 from gdnlab.evaluate import TEST_DIGEST, score
 from gdnlab.probes import evaluation_grid
-from scripts.archive import history_digest, load, require
-from scripts.diagnose import PRESSURE
+from scripts.archive import fingerprint, history_digest, load, require
+from scripts.diagnose import DEV, PRESSURE, SWITCH
+from gdnlab.stress import pressure_grid
 from scripts.boundaries import BOUNDARY
 from scripts.paired import ARCHS, SEEDS, table, unpack
 
@@ -257,6 +259,41 @@ def train_tables(run):
     return headers, curves
 
 
+def rebuild(rows, grid, split, digest):
+    conditions = [
+        dict(condition=asdict(c), metrics=score(c, r), answers=r)
+        for c, r in zip(grid, rows, strict=True)
+    ]
+    return dict(split=split, sha256=digest, conditions=conditions)
+
+
+def check_prediction_bytes(run, name, data, mode):
+    """Reconstruct each original GPU JSON from compact arrays and generated scores."""
+    suffix = "diagnostic" if mode == "diagnose" else mode
+    file = f"{name}-{suffix}.json"
+    if mode == "test":
+        raw = rebuild(data, evaluation_grid(), "test", TEST_DIGEST)
+        raw["seconds"] = run["evaluation_s"][file]
+    elif mode == "diagnose":
+        raw = dict(data)
+        raw["pressure"] = rebuild(data["pressure"], pressure_grid(), "test", PRESSURE)
+        if "interventions" in data:
+            raw["interventions"] = {
+                k: rebuild(v, DEV, "dev", SWITCH)
+                for k, v in data["interventions"].items()
+            }
+    else:
+        raw = data
+    text = (
+        json.dumps(raw, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        + "\n"
+    )
+    require(
+        fingerprint(text.encode()) == run["manifest"][file],
+        f"reconstructed {file} differs from GPU manifest",
+    )
+
+
 def verify_evaluation(run, training, data):
     p = run["request.json"]["plan"]
     ref = training["request.json"]
@@ -274,6 +311,7 @@ def verify_evaluation(run, training, data):
         name = r["model"]
         digest = training["manifest"][name + ".pt"]["sha256"]
         require(r["weight_sha256"] == digest, f"different checkpoint: {name}")
+        check_prediction_bytes(run, name, data[name], p["mode"])
         if p["mode"] == "test":
             require(r["test_sha256"] == TEST_DIGEST, "unexpected split")
             require(
