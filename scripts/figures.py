@@ -313,6 +313,90 @@ def pressure(root):
     return fig
 
 
+def initialization(root):
+    """Same examples and seeds, separately trained with/without the shift prior."""
+    fig, axs = plt.subplots(
+        1, 3, figsize=(12.9, 4.42), gridspec_kw={"width_ratios": [1.15, 1, 1]}
+    )
+    fig.subplots_adjust(left=0.058, right=0.985, top=0.766, bottom=0.225, wspace=0.26)
+    ax = axs[0]
+    setup(ax, "A   128 extra writes", "Both correct (%)")
+    colors = ("#177976", "#8961AA")
+    titles = ("Binding initialization", "Random initialization")
+    for i, (group, color) in enumerate(
+        zip((root, root / "nobind"), colors, strict=True)
+    ):
+        rows = pick(read(group / "pressure.csv"), keys=32, writes=128)
+        for j, arch in enumerate(ARCHS):
+            y = np.array(
+                [
+                    avg(rows, "joint_accuracy", arch=arch, seed=seed) * 100
+                    for seed in SEEDS
+                ]
+            )
+            x = j + (i - 0.5) * 0.38
+            ax.bar(x, y.mean(), width=0.34, color=color, alpha=0.82)
+            ax.scatter(
+                x + np.linspace(-0.09, 0.09, 3),
+                y,
+                s=21,
+                color=color,
+                ec="white",
+                lw=0.5,
+                zorder=4,
+            )
+    ax.set_xticks(range(5), ["Add", "Gated\nAdd", "Delta", "GDN", "Softmax"])
+    ax.set_ylim(-2.5, 101)
+    for ax, m, name in zip(
+        axs[1:],
+        ("control_b_accuracy", "joint_accuracy"),
+        ("B   Control B correct", "C   Both correct after edit"),
+        strict=True,
+    ):
+        setup(ax, name, "Accuracy (%)")
+        for i, (group, color) in enumerate(
+            zip((root, root / "nobind"), colors, strict=True)
+        ):
+            data = pick(read(group / "pressure_summary.csv"), keys=32)
+            for a in (D, G):
+                x = (0, 32, 128, 384)
+                ax.plot(
+                    x,
+                    [100 * avg(data, m, arch=a, writes=w) for w in x],
+                    c=color,
+                    marker=MARKERS[a],
+                    ls="--" if a == D else "-",
+                    ms=5.8,
+                    mec="white",
+                    mew=0.7,
+                )
+        ax.set_xticks(x)
+        ax.set_xlabel("Additional writes")
+        ax.set_ylim(-4, 107)
+    fig.legend(
+        handles=[Patch(color=c, label=t) for c, t in zip(colors, titles, strict=True)]
+        + [
+            Line2D(
+                [],
+                [],
+                color=INK,
+                marker=MARKERS[a],
+                ls="--" if a == D else "-",
+                label=NAMES[a] + " (B, C)",
+            )
+            for a in (D, G)
+        ],
+        loc="upper center",
+        ncols=4,
+        columnspacing=2.2,
+    )
+    label(
+        fig,
+        "32 original keys   /   2,048 tokens.  A: mean; dots are individual seeds.  B–C: three-seed means for Delta and Gated Delta, including the zero-load control.",
+    )
+    return fig
+
+
 def patching(root):
     rows = read(root / "patching.csv")
     fig, axs = plt.subplots(1, 2, figsize=(11.8, 3.85))
@@ -376,35 +460,123 @@ def patching(root):
     return fig
 
 
+def factorial(root):
+    """One-site swaps. Report counts; color is scaled by the relevant row denominator."""
+    cells = ("", "b", "k", "v", "bk", "bv", "kv", "bkv")
+    keys = [prefix + cell or "natural" for prefix in ("", "a") for cell in cells]
+    counts, labels, denoms = [], [], []
+
+    def add(rows, label, num, den):
+        columns = [pick(rows, patch=key) for key in keys]
+        d = {sum(int(r[den]) for r in col) for col in columns}
+        if len(d) != 1:
+            raise ValueError("inconsistent transfer denominator")
+        n = d.pop()
+        counts.append([sum(num(r) for r in col) for col in columns])
+        denoms.append(n)
+        labels.append(f"{label}   / {n}")
+
+    for folder in (root, root / "nobind"):
+        data = read(folder / "factorial.csv")
+        for world, metric, label_text in (
+            ("reset", "b_old", "RESET → old"),
+            ("noise", "b_unknown", "Noise → unknown"),
+        ):
+            add(
+                pick(data, world=world),
+                label_text,
+                lambda r, field=metric: round(float(r[field]) * int(r["samples"])),
+                "samples",
+            )
+        add(
+            read(folder / "factor_transfers.csv"),
+            "Both + correct A",
+            lambda r: int(r["both_flipped_a_correct"]),
+            "eligible",
+        )
+    shared = read(root / "shared_transfers.csv")
+    for group, text in (("bind", "Binding"), ("nobind", "Random")):
+        add(shared, text, lambda r, f=group: int(r[f + "_success"]), "shared_eligible")
+
+    nums = np.asarray(counts)
+    sizes = np.asarray(denoms)[:, None]
+    rate = np.divide(nums, sizes, out=np.full(nums.shape, np.nan), where=sizes > 0)
+    fig, axs = plt.subplots(1, 2, figsize=(11.8, 4.45))
+    fig.subplots_adjust(left=0.246, right=0.99, top=0.79, bottom=0.135, wspace=0.045)
+    for panel, ax in enumerate(axs):
+        cols = slice(8 * panel, 8 * panel + 8)
+        ax.set_title(("A   Keep original α", "B   Swap α")[panel], loc="left", pad=12)
+        ax.imshow(
+            rate[:, cols], vmin=0, vmax=1, cmap=MAP, aspect="auto", interpolation="none"
+        )
+        ax.set_xticks(range(8), [s.replace("b", "β") or "–" for s in cells])
+        ax.xaxis.tick_top()
+        ax.tick_params(axis="both", pad=4)
+        ax.set_yticks(range(len(counts)), labels if not panel else [])
+        ax.set_xticks(np.arange(0.5, 7), minor=True)
+        ax.set_yticks(np.arange(0.5, 7), minor=True)
+        ax.tick_params(which="minor", length=0)
+        ax.grid(which="minor", color="white", linewidth=0.85)
+        for i in (2.5, 5.5):
+            ax.axhline(i, lw=4, color="white")
+        for (i, j), v in np.ndenumerate(rate[:, cols]):
+            ax.text(
+                j,
+                i,
+                str(nums[i, 8 * panel + j]) if np.isfinite(v) else "–",
+                ha="center",
+                va="center",
+                color="white" if v > 0.61 else INK,
+                fontsize=10.0,
+                fontweight="bold" if i in (2, 5, 6, 7) else "normal",
+            )
+    for y, text in ((1, "Binding\ninit."), (4, "Random\ninit."), (6.5, "Shared\nIDs")):
+        axs[0].text(
+            -5.68, y, text, va="center", ha="left", fontsize=10.0, fontweight="bold"
+        )
+    label(
+        fig,
+        "Counts   /   Columns: additional swaps of β, key and value (– = none).  Last two rows: strict transfer on the same eligible seed–ID pairs.",
+    )
+    return fig
+
+
 def lm(root):
     curves = pick(read(root / "learning.csv"), group="lm", validation_tokens=131072)
     final = pick(read(root / "training.csv"), group="lm")
-    fig, axs = plt.subplots(
-        1, 3, figsize=(12.8, 4.25), gridspec_kw={"width_ratios": [1.3, 1, 0.95]}
+    fig, axes = plt.subplots(2, 2, figsize=(11.6, 6.9))
+    fig.subplots_adjust(
+        left=0.073, right=0.987, top=0.86, bottom=0.14, wspace=0.245, hspace=0.63
     )
-    fig.subplots_adjust(left=0.069, right=0.986, top=0.768, bottom=0.245, wspace=0.37)
+    axs = axes.flat
     legend(fig, LM)
     steps = sorted({int(r["step"]) for r in curves})
-    ax = axs[0]
-    setup(ax, "A   Validation prefix", "NLL (nats / token)")
-    for a in LM:
-        line(
-            ax,
-            a,
-            np.array(steps) * 0.032768,
-            [avg(curves, "nll", arch=a, step=i) for i in steps],
+    for col, (title, xlabel) in enumerate(
+        (
+            ("A   Validation prefix by token budget", "Training tokens (millions)"),
+            ("B   Same points by update time", "Cumulative update seconds"),
         )
-    ax.set_xlabel("Training tokens (millions)")
-    ax.set_ylim(1.16, 2.2)
-    ax = axs[1]
-    setup(ax, "B   Full validation", "Perplexity")
+    ):
+        ax = axs[col]
+        setup(ax, title, "NLL (nats / token)")
+        for a in LM:
+            x = (
+                [avg(curves, "update_seconds", arch=a, step=i) for i in steps]
+                if col
+                else np.array(steps) * 0.032768
+            )
+            line(ax, a, x, [avg(curves, "nll", arch=a, step=i) for i in steps])
+        ax.set_xlabel(xlabel)
+        ax.set_ylim(1.16, 2.2)
+    ax = axs[2]
+    setup(ax, "C   Full validation", "Perplexity")
     for a in LM:
         line(ax, a, np.arange(3), [avg(final, "ppl", arch=a, seed=s) for s in SEEDS])
     ax.set_xticks(range(3), SEEDS)
     ax.set_xlim(-0.2, 2.2)
     ax.set_xlabel("Paired training seed")
-    ax = axs[2]
-    setup(ax, "C   Update throughput", "Thousands of tokens / s")
+    ax = axs[3]
+    setup(ax, "D   Update throughput", "Thousands of tokens / s")
     vals = [avg(final, "steady_tokens_s", arch=a) / 1e3 for a in LM]
     bars = ax.bar(np.arange(3), vals, width=0.63, color=[COLORS[a] for a in LM])
     ax.bar_label(bars, fmt="%.1f", padding=4, fontweight="bold")
@@ -413,7 +585,7 @@ def lm(root):
     ax.set_xlabel("A100 80 GB   /   context 1,024")
     label(
         fig,
-        "A: 131,072-target prefix at interim evaluations.  B: all 6,190,593 targets at step 3,052.  C: mean of 3 runs, excluding the first 11 steps in each run.",
+        "A–B: 131,072-target prefix, means of three seeds.  B includes early updates.  C: all 6,190,593 targets.  D: steady state after step 11.",
     )
     return fig
 
@@ -583,7 +755,18 @@ def kernel(root):
     return fig
 
 
-CHARTS = (overview, grid, pressure, patching, lm, boundary, speed, kernel)
+CHARTS = (
+    overview,
+    grid,
+    pressure,
+    initialization,
+    patching,
+    factorial,
+    lm,
+    boundary,
+    speed,
+    kernel,
+)
 
 
 def render(root, output, fmt="png"):

@@ -11,7 +11,8 @@ import numpy as np
 
 from gdnlab.probes import evaluation_grid
 from gdnlab.stress import pressure_grid
-from scripts.paired import SEEDS, aggregate, joint, table, unpack
+from scripts.patching import shared_transfers
+from scripts.paired import ARCHS, SEEDS, aggregate, joint, table, unpack
 
 
 def read(path):
@@ -123,8 +124,49 @@ def lm_diffs(rows):
             )
 
 
+def decompose(rows):
+    """Count the two B transitions and the remaining A failures on ALL pairs.
+
+    This is an identity, not a causal mediation model. Never substitute the
+    cross-model shared-control harm count for the model's own loss count.
+    """
+    x = np.asarray(rows)
+    if x.ndim != 2 or x.shape[1] != 7 or not len(x):
+        raise ValueError("expected matched rewrite predictions")
+    c, b, a = x[:, 6] == x[:, 1], x[:, 3] == x[:, 1], x[:, 2] == x[:, 0]
+    counts = dict(
+        control_b=int(c.sum()),
+        lost_b=int((c & ~b).sum()),
+        gained_b=int((~c & b).sum()),
+        b_correct_a_wrong=int((b & ~a).sum()),
+        joint=int((b & a).sum()),
+    )
+    if (
+        counts["control_b"]
+        - counts["lost_b"]
+        + counts["gained_b"]
+        - counts["b_correct_a_wrong"]
+        != counts["joint"]
+    ):
+        raise ValueError("inconsistent paired counts")
+    return counts
+
+
+def accounting(data, group):
+    for i, c in enumerate(pressure_grid()):
+        for arch in ARCHS:
+            for seed in SEEDS:
+                rows = data[f"{arch}-{seed}"][i]
+                if len(rows) != c.samples:
+                    raise ValueError("missing pressure history")
+                yield dict(
+                    group=group, arch=arch, seed=seed, **asdict(c), **decompose(rows)
+                )
+
+
 def compute(root):
-    for prefix in (root, root / "nobind"):
+    counts = []
+    for group, prefix in (("bind", root), ("nobind", root / "nobind")):
         table(
             prefix / "recall_summary.csv",
             list(aggregate_recall(read(prefix / "recall.csv"))),
@@ -133,12 +175,22 @@ def compute(root):
             prefix / "paired_effects.csv",
             list(effects(unpack(prefix / "answers.json.gz"), evaluation_grid())),
         )
-    data = {k: v["pressure"] for k, v in unpack(root / "diagnostics.json.gz").items()}
+        data = {
+            k: v["pressure"] for k, v in unpack(prefix / "diagnostics.json.gz").items()
+        }
+        table(
+            prefix / "pressure_summary.csv",
+            list(aggregate_recall(read(prefix / "pressure.csv"))),
+        )
+        table(prefix / "pressure_effects.csv", list(effects(data, pressure_grid())))
+        counts.extend(accounting(data, group))
+    table(root / "pressure_accounting.csv", counts)
     table(
-        root / "pressure_summary.csv",
-        list(aggregate_recall(read(root / "pressure.csv"))),
+        root / "shared_transfers.csv",
+        shared_transfers(
+            unpack(root / "factors.json.gz"), unpack(root / "nobind/factors.json.gz")
+        ),
     )
-    table(root / "pressure_effects.csv", list(effects(data, pressure_grid())))
     train = read(root / "training.csv")
     table(root / "training_summary.csv", list(aggregate_training(train)))
     table(root / "lm_contrasts.csv", list(lm_diffs(train)))

@@ -10,6 +10,7 @@ from gdnlab.patches import FACTOR_ID, FACTORS, factor_hooks, samples
 from gdnlab.train import Plan
 from scripts.cloud import app_for, cli, request_for
 from scripts.oracles import respond
+from scripts.patching import shared_transfers
 
 
 class FactorHooks(unittest.TestCase):
@@ -65,6 +66,36 @@ class FactorHooks(unittest.TestCase):
                 )
             for k in ("init", "lr", "seeds", "task", "steps"):
                 self.assertEqual(spec["plan"][k], trained["plan"][k])
+
+    def test_shared_denominator_drops_errors_on_either_side(self):
+        _, y, _, digest = samples(FACTOR_ID)
+
+        def fixture(drop, lose_a):
+            natural = y.copy()
+            natural[drop, 0, 1] = 0
+            transfer = y[:, ::-1].copy()
+            transfer[lose_a, 1, 0] = 0
+            answers = {k: transfer for k in FACTORS}
+            answers["natural"] = natural
+            return {
+                f"gated_delta-{seed}": dict(
+                    sha256=digest, targets=y.tolist(), answers=answers
+                )
+                for seed in (17, 29, 43)
+            }
+
+        left, right = fixture(4, 9), fixture(5, 11)
+        rows = shared_transfers(left, right)
+        self.assertEqual(len(rows), 48)
+        for r in rows:
+            self.assertEqual(r["shared_eligible"], 254)
+            self.assertEqual(
+                (r["both"], r["bind_only"], r["nobind_only"]),
+                (0, 0, 0) if r["patch"] == "natural" else (252, 1, 1),
+            )
+        right["gated_delta-29"]["sha256"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "cannot pair"):
+            shared_transfers(left, right)
 
     @torch.inference_mode()
     def test_swap_all_subsets_on_small_operator(self):

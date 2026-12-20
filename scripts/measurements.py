@@ -23,7 +23,15 @@ from scripts.paired import ARCHS, SEEDS, table, unpack
 
 LM = ("softmax", "delta", "gated_delta")
 TRAIN = ("recall-123", "nobind-123", "lm-17", "lm-29-43")
-EVAL = ("test-123", "test-nobind", "diag-123", "patch-123", "factor-123")
+EVAL = {
+    "test-123": "answers.json.gz",
+    "test-nobind": "nobind/answers.json.gz",
+    "diag-123": "diagnostics.json.gz",
+    "diagnose-nobind": "nobind/diagnostics.json.gz",
+    "patch-123": "patches.json.gz",
+    "factor-123": "factors.json.gz",
+    "factor-nobind": "nobind/factors.json.gz",
+}
 PILOTS = ("pilot-a02", "pilot-b02", "learn-a01")
 SPEED = "speed-a01"
 
@@ -226,6 +234,7 @@ def train_tables(run):
                 **prefix,
                 step=step,
                 train_tokens=step * TOKENS,
+                update_seconds=sum(seconds[:step]),
                 validation_s=m["seconds"],
             )
             if lm:
@@ -353,7 +362,8 @@ def check_streams(headers, streams=False, stories=None):
 
 def compute(root, output, *, streams=False, stories=None, history=False):
     runs = {
-        n: load(root / "raw", n) for n in PILOTS + TRAIN + EVAL + (SPEED,) + BOUNDARY
+        n: load(root / "raw", n)
+        for n in PILOTS + TRAIN + tuple(EVAL) + (SPEED,) + BOUNDARY
     }
     records = []
     for rid, d in runs.items():
@@ -389,18 +399,16 @@ def compute(root, output, *, streams=False, stories=None, history=False):
                 timeout_s=req["seconds"],
             )
         )
-    blobs = (
-        "answers.json.gz",
-        "nobind/answers.json.gz",
-        "diagnostics.json.gz",
-        "patches.json.gz",
-        "factors.json.gz",
-    )
-    for name, file in zip(EVAL, blobs, strict=True):
+    prediction_count = 0
+    for name, file in EVAL.items():
         d = runs[name]
-        verify_evaluation(
-            d, runs[d["request.json"]["plan"]["source"]], unpack(root / file)
+        data = unpack(root / file)
+        plan = d["request.json"]["plan"]
+        require(
+            plan["init"] == (not file.startswith("nobind/")), "wrong initialization"
         )
+        verify_evaluation(d, runs[plan["source"]], data)
+        prediction_count += len(data)
     headers, curves = [], []
     for name in TRAIN:
         hdr, c = train_tables(runs[name])
@@ -417,8 +425,9 @@ def compute(root, output, *, streams=False, stories=None, history=False):
     table(output / "speed.csv", latency(runs[SPEED]["speed.json"]))
     table(output / "gpu_checks.csv", cuda_checks(runs))
     print(
-        f"Verified {len(headers)} final trainings, {len(curves)} validations, 6 streams, 51 synthetic checkpoint uses, 64 timing series."
+        f"Verified {len(headers)} final trainings, {len(curves)} validations, 6 streams, {prediction_count} synthetic checkpoint uses, 64 timing series."
     )
+    return prediction_count
 
 
 def main():

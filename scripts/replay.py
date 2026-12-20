@@ -31,22 +31,19 @@ def rebuild(root, output, *, history=False, streams=False, stories=None):
         print(
             f"{d.relative_to(output)}: primary Δ (pp) = {100 * main['mean']:+.4f}; seeds: {main['seeds']}"
         )
-    diagnose.compute(
-        paired.unpack(output / "diagnostics.json.gz"),
-        paired.unpack(output / "answers.json.gz"),
-        output,
-    )
+        diagnose.compute(paired.unpack(d / "diagnostics.json.gz"), data, d)
+        patching.compute(paired.unpack(d / "factors.json.gz"), d, factorial=True)
     patching.compute(paired.unpack(output / "patches.json.gz"), output)
-    patching.compute(paired.unpack(output / "factors.json.gz"), output, factorial=True)
-    measurements.compute(
+    count = measurements.compute(
         output, output, history=history, streams=streams, stories=stories
     )
     boundaries.compute(output)
     summary.compute(output)
     paired.table(output / "shortcuts.csv", oracles.baselines())
+    return count
 
 
-def compare(root, output):
+def compare(root, output, count):
     """CSV formatting can differ in newlines, but not rows, field names or values."""
 
     def paths(d):
@@ -74,7 +71,7 @@ def compare(root, output):
                 f"{f}: mismatch",
             )
     print(
-        f"OK: {len(generated)} tables and summaries match. All 51 synthetic prediction files match GPU checksums byte for byte."
+        f"OK: {len(generated)} tables and summaries match. All {count} synthetic prediction files match GPU checksums byte for byte."
     )
 
 
@@ -100,14 +97,14 @@ def main():
     args = p.parse_args()
     with TemporaryDirectory() as tmp:
         output = Path(tmp)
-        rebuild(
+        count = rebuild(
             args.root,
             output,
             history=args.history,
             streams=args.streams,
             stories=args.stories,
         )
-        compare(args.root, output)
+        compare(args.root, output, count)
         if args.figures:
             from scripts.figures import render
 

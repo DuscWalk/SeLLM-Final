@@ -41,6 +41,13 @@ class Measurements(unittest.TestCase):
             ]
             - 1,
         )
+        for model in models:
+            points = [r for r in curves if r["arch"] == model["arch"]]
+            self.assertEqual(points[-1]["update_seconds"], model["train_seconds"])
+            self.assertEqual(
+                points[0]["update_seconds"],
+                sum(r["seconds"] for r in raw[model["arch"] + "-17.jsonl"][:256]),
+            )
         raw["delta-17.jsonl"][2]["step"] = 2
         with self.assertRaisesRegex(ValueError, "non-contiguous"):
             train_tables(raw)

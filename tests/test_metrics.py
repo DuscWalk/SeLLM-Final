@@ -1,6 +1,7 @@
 import unittest
 
 from gdnlab.metrics import RewriteProbe, summarize
+from scripts.summary import decompose
 
 
 def probe(a: int, b: int, *, control_b: int = 23) -> RewriteProbe:
@@ -32,6 +33,21 @@ class RewriteMetricsTest(unittest.TestCase):
         self.assertEqual(result["harm_eligible"], 2)
         self.assertEqual(result["harm_count"], 1)
         self.assertEqual(result["harm_rate"], 0.5)
+
+    def test_joint_accounting(self):
+        rows = [
+            [10, 22, 10, 22, 66, 66, 22],  # B stays correct; A correct
+            [10, 22, 10, 33, 66, 66, 22],  # B lost
+            [10, 22, 66, 22, 66, 66, 33],  # B gained, A stale
+            [10, 22, 10, 22, 66, 66, 33],  # B gained, A correct
+            [10, 22, 10, 33, 66, 66, 33],  # B always wrong
+        ]
+        self.assertEqual(
+            decompose(rows),
+            dict(control_b=2, lost_b=1, gained_b=2, b_correct_a_wrong=1, joint=2),
+        )
+        with self.assertRaises(ValueError):
+            decompose([r[:4] for r in rows])
 
     def test_undefined_harm_is_not_zero(self):
         result = summarize([probe(91, 23, control_b=6)])

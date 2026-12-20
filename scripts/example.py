@@ -37,8 +37,8 @@ def parse(argv=None):
     )
     a = p.parse_args(argv)
     if a.writes is not None:
-        if a.no_bind_init or a.keys == 64 or a.length not in (None, 2048):
-            p.error("load test uses binding init, 8/32 keys, 2048 tokens")
+        if a.keys == 64 or a.length not in (None, 2048):
+            p.error("load test uses 8/32 keys, 2048 tokens")
         a.length = 2048
     a.length = a.length or 512
     if a.reset:

@@ -12,5 +12,8 @@ class Examples(unittest.TestCase):
         self.assertNotIn(
             "Control differs", inspect(parse("--edits 0 --no-bind-init".split()))
         )
+        self.assertIn(
+            "bind=False", inspect(parse("--writes 128 --no-bind-init".split()))
+        )
         with self.assertRaises(ValueError):
             inspect(parse(["--writes", "0", "--sample", "128"]))

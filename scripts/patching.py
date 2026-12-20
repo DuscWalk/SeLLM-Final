@@ -11,13 +11,55 @@ from gdnlab.probes import UNKNOWN
 from scripts.paired import SEEDS, pack, table, unpack
 
 
+def natural_b_correct(natural, targets):
+    if natural.shape != targets.shape:
+        raise ValueError("unmatched baseline")
+    return (natural[:, :, 1] == targets[:, :, 1]).all(axis=1)
+
+
+def strict_flip(pred, targets):
+    # A has the same target in both worlds. B must switch to the opposite label.
+    return (pred == targets[:, ::-1, :]).all(axis=(1, 2))
+
+
+def shared_transfers(bind, nobind):
+    """Compare the same seed and ID where BOTH initializations knew B in both worlds."""
+    rows = []
+    _, targets, _, digest = samples(FACTOR_ID)
+    for s in SEEDS:
+        name = f"gated_delta-{s}"
+        groups = bind[name], nobind[name]
+        if any(
+            g["sha256"] != digest or g["targets"] != targets.tolist() for g in groups
+        ):
+            raise ValueError("cannot pair different factorial histories")
+        first, second = [g["answers"] for g in groups]
+        eligible = natural_b_correct(
+            np.asarray(first["natural"]), targets
+        ) & natural_b_correct(np.asarray(second["natural"]), targets)
+        for key in FACTORS:
+            a = strict_flip(np.asarray(first[key]), targets) & eligible
+            b = strict_flip(np.asarray(second[key]), targets) & eligible
+            rows.append(
+                dict(
+                    seed=s,
+                    patch=key,
+                    shared_eligible=int(eligible.sum()),
+                    bind_success=int(a.sum()),
+                    nobind_success=int(b.sum()),
+                    bind_only=int((a & ~b).sum()),
+                    nobind_only=int((b & ~a).sum()),
+                    both=int((a & b).sum()),
+                )
+            )
+    return rows
+
+
 def score_worlds(answers, targets, modes=PATCHES):
     if set(answers) != set(modes):
         raise ValueError("unexpected interventions")
     natural = np.asarray(answers["natural"])
-    if natural.shape != targets.shape:
-        raise ValueError("unmatched baseline")
-    eligible = (natural[:, :, 1] == targets[:, :, 1]).all(axis=1)
+    eligible = natural_b_correct(natural, targets)
     rows, transfers = [], []
     for key in modes:
         pred = np.asarray(answers[key])
@@ -29,8 +71,7 @@ def score_worlds(answers, targets, modes=PATCHES):
         ):
             raise ValueError("invalid answers")
         a_ok = pred[:, :, 0] == targets[:, :, 0]
-        flip = pred[:, :, 1] == targets[:, ::-1, 1]
-        both = eligible & flip.all(axis=1) & a_ok.all(axis=1)
+        both = eligible & strict_flip(pred, targets)
         transfers.append(
             dict(
                 patch=key,
