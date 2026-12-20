@@ -87,6 +87,14 @@ def request_for(a):
         a.source,
         a.validation_every,
     )
+    if (
+        a.gpu == "H100!"
+        and plan.mode in ("train", "pilot", "learn")
+        and any(arch != "softmax" for arch in plan.archs)
+    ):
+        raise ValueError(
+            "Pinned FLA/Triton 3.6 gated backward is unsupported on Hopper. Use A100."
+        )
     src = sorted(Path("gdnlab").glob("*.py")) + [Path("scripts/cloud.py")]
     h = sha256()
     for path in src:

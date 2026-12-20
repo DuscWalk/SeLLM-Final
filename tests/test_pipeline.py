@@ -189,9 +189,40 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(worker.sync_tuning(second, shared, restore=True), 0)
 
     def test_gpu_choices_preserved(self):
-        for gpu in ("A100-40GB", "A100-80GB", "H100!"):
+        with self.assertRaisesRegex(ValueError, "Hopper"):
+            request_for(cli(["pilot", "--id", "dry-h100", "--gpu", "H100!"]))
+        for gpu in ("A100-40GB", "A100-80GB"):
             spec = request_for(
                 cli(["pilot", "--task", "lm", "--id", "dry-lm", "--gpu", gpu])
             )
             self.assertEqual(spec["gpu"], gpu)
+            app_for(spec)
+
+    def test_learn_vs_train_plans(self):
+        for mode, seed in [("learn", 101), ("train", 17)]:
+            spec = request_for(
+                cli(
+                    [
+                        mode,
+                        "--task",
+                        "recall",
+                        "--id",
+                        "dry-curriculum",
+                        "--gpu",
+                        "A100-80GB",
+                        "--steps",
+                        "512",
+                        "--validation-every",
+                        "128",
+                    ]
+                )
+            )
+            plan = train.Plan(**spec["plan"])
+            self.assertEqual(plan.seeds[0], seed)
+            self.assertEqual(plan.steps, 512)
+            for i, n in [(0, 64), (64, 128), (160, 256), (320, 512), (511, 512)]:
+                x, y = train.batch(plan, seed, i, None)
+                self.assertEqual(x.shape, (32768 // n, n))
+                self.assertEqual(len(y), len(x))
+                self.assertTrue((y < 512).all())
             app_for(spec)
