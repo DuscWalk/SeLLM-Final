@@ -10,6 +10,7 @@ import shutil
 from scripts import (
     boundaries,
     diagnose,
+    diversity,
     measurements,
     oracles,
     paired,
@@ -39,6 +40,7 @@ def rebuild(root, output, *, history=False, streams=False, stories=None):
     )
     boundaries.compute(output)
     summary.compute(output)
+    diversity.compute(output)
     paired.table(output / "shortcuts.csv", oracles.baselines())
     return count
 

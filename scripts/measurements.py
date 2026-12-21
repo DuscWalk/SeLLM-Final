@@ -17,7 +17,8 @@ from gdnlab.evaluate import TEST_DIGEST, score
 from gdnlab.probes import evaluation_grid
 from scripts.archive import fingerprint, history_digest, load, require
 from scripts.diagnose import DEV, PRESSURE, SWITCH
-from gdnlab.stress import pressure_grid
+from gdnlab.stress import diversity_grid, pressure_grid
+from scripts.diversity import NEW as DIVERSITY
 from scripts.boundaries import BOUNDARY
 from scripts.paired import ARCHS, SEEDS, table, unpack
 
@@ -31,6 +32,8 @@ EVAL = {
     "patch-123": "patches.json.gz",
     "factor-123": "factors.json.gz",
     "factor-nobind": "nobind/factors.json.gz",
+    "keys-bind": "diversity.json.gz",
+    "keys-nobind": "nobind/diversity.json.gz",
 }
 PILOTS = ("pilot-a02", "pilot-b02", "learn-a01")
 SPEED = "speed-a01"
@@ -283,9 +286,14 @@ def check_prediction_bytes(run, name, data, mode):
     if mode == "test":
         raw = rebuild(data, evaluation_grid(), "test", TEST_DIGEST)
         raw["seconds"] = run["evaluation_s"][file]
-    elif mode == "diagnose":
+    elif mode in ("diagnose", "diversity"):
         raw = dict(data)
-        raw["pressure"] = rebuild(data["pressure"], pressure_grid(), "test", PRESSURE)
+        grid, digest = (
+            (diversity_grid(), DIVERSITY)
+            if mode == "diversity"
+            else (pressure_grid(), PRESSURE)
+        )
+        raw["pressure"] = rebuild(data["pressure"], grid, "test", digest)
         if "interventions" in data:
             raw["interventions"] = {
                 k: rebuild(v, DEV, "dev", SWITCH)
@@ -329,7 +337,9 @@ def verify_evaluation(run, training, data):
             )
         else:
             require(data[name]["weight_sha256"] == digest, "diagnostic checkpoint")
-            if p["mode"] == "diagnose":
+            if p["mode"] == "diversity":
+                require(r["pressure_sha256"] == DIVERSITY, "diversity grid")
+            elif p["mode"] == "diagnose":
                 require(r["pressure_sha256"] == PRESSURE, "pressure grid")
             else:
                 require(

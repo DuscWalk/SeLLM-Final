@@ -755,11 +755,76 @@ def kernel(root):
     return fig
 
 
+def diversity(root):
+    """Separate write count and distinct keys; the empty cell is infeasible."""
+    rows = read(root / "diversity_summary.csv")
+    fig, axs = plt.subplots(1, 4, figsize=(12.2, 3.52))
+    fig.subplots_adjust(left=0.064, right=0.986, bottom=0.27, top=0.73, wspace=0.15)
+    for i, (group, a) in enumerate(
+        (("bind", D), ("bind", G), ("nobind", D), ("nobind", G))
+    ):
+        ax = axs[i]
+        ax.set_title(NAMES[a], color=COLORS[a], fontsize=11, pad=8)
+        ax.set_xticks(range(4), [1, 8, 32, 96])
+        ax.set_yticks(range(3), [32, 128, 384] if not i else [])
+        if not i:
+            ax.set_ylabel("Extra writes (W)")
+        ax.set_xlim(-0.5, 3.5)
+        ax.set_ylim(2.5, -0.5)
+        ax.spines["bottom"].set_visible(False)
+        for y, w in enumerate((32, 128, 384)):
+            for x, u in enumerate((1, 8, 32, 96)):
+                if u > w:
+                    ax.text(
+                        x, y, "N/A", color=MUTED, ha="center", va="center", fontsize=9
+                    )
+                    continue
+                value = avg(
+                    rows, "joint_accuracy", group=group, arch=a, writes=w, tail_keys=u
+                )
+                ax.add_patch(
+                    Rectangle(
+                        (x - 0.5, y - 0.5),
+                        1,
+                        1,
+                        facecolor=MAP(value),
+                        edgecolor="white",
+                        lw=1.8,
+                    )
+                )
+                ax.text(
+                    x,
+                    y,
+                    f"{100 * value:.1f}" if 0 < value < 1 else str(int(value * 100)),
+                    ha="center",
+                    va="center",
+                    color="white" if value >= 0.65 else INK,
+                    fontsize=10,
+                    weight="bold" if value == 1 else "normal",
+                )
+    for x, title in (
+        (0.286, "Binding initialization"),
+        (0.765, "Without binding initialization"),
+    ):
+        fig.text(x, 0.94, title, ha="center", va="center", fontsize=13, weight="bold")
+    fig.text(0.525, 0.13, "Distinct unrelated keys (U)", ha="center", color=MUTED)
+    fig.text(
+        0.525,
+        0.036,
+        "Both answers correct (%)   /   32 base keys, 2,048 tokens.   Means over 3 seeds × 128 paired histories.   Within a row only the unrelated key IDs change.",
+        ha="center",
+        color=MUTED,
+        fontsize=9,
+    )
+    return fig
+
+
 CHARTS = (
     overview,
     grid,
     pressure,
     initialization,
+    diversity,
     patching,
     factorial,
     lm,

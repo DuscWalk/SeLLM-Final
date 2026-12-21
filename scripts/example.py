@@ -13,7 +13,7 @@ from gdnlab.probes import (
     evaluation_grid,
     evaluation_probes,
 )
-from gdnlab.stress import pressure_grid, pressure_probes
+from gdnlab.stress import diversity_grid, pressure_grid, pressure_probes
 
 ROOT = Path(__file__).resolve().parents[1] / "results"
 NAMES = ("add", "gated_add", "delta", "gated_delta", "softmax")
@@ -35,7 +35,17 @@ def parse(argv=None):
         choices=(0, 32, 128, 384),
         help="extra load (2048 tokens, one edit)",
     )
+    p.add_argument(
+        "--tail-keys",
+        type=int,
+        choices=(1, 8, 32, 96),
+        help="distinct unrelated keys: requires --writes, 32 base keys",
+    )
     a = p.parse_args(argv)
+    if a.tail_keys is not None and (
+        a.keys != 32 or a.writes is None or a.tail_keys > a.writes
+    ):
+        p.error("--tail-keys requires 32 base keys and at least that many extra writes")
     if a.writes is not None:
         if a.keys == 64 or a.length not in (None, 2048):
             p.error("load test uses 8/32 keys, 2048 tokens")
@@ -57,11 +67,15 @@ def inspect(args):
         if pressure
         else (evaluation_grid(), evaluation_probes)
     )
+    restricted = args.tail_keys is not None and args.tail_keys < min(args.writes, 96)
+    if restricted:
+        grid = diversity_grid()
     i, c = next(
         (i, c)
         for i, c in enumerate(grid)
         if (c.keys, c.length, c.changes, c.reset, getattr(c, "writes", None))
         == (args.keys, args.length, args.edits, args.reset, args.writes)
+        and (not restricted or c.tail_keys == args.tail_keys)
     )
     if not 0 <= args.sample < c.samples:
         raise ValueError(f"sample IDs in this condition: 0..{c.samples - 1}")
@@ -77,6 +91,8 @@ def inspect(args):
                 events.append(f"{t}:{'A' if k == key_a else 'B'}={v}")
     root = ROOT / "nobind" if args.no_bind_init else ROOT
     blob = root / ("diagnostics.json.gz" if pressure else "answers.json.gz")
+    if restricted:
+        blob = root / "diversity.json.gz"
     with gzip.open(blob) as f:
         data = json.load(f)
     lines = [
@@ -88,6 +104,8 @@ def inspect(args):
         lines.append(
             f"Plus {args.writes} unrelated writes in the tail; total length held fixed."
         )
+    if args.tail_keys is not None:
+        lines.append(f"Distinct unrelated keys: {args.tail_keys}.")
     truth = [probe.a.label, probe.b.label]
     if probe.control_a:
         truth.extend([probe.control_a.label, probe.control_b.label])

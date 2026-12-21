@@ -11,6 +11,7 @@ python -m scripts.example --reset
 python -m scripts.example --seed 29 --writes 128 --sample 39
 python -m scripts.example --seed 29 --writes 128 --sample 9
 python -m scripts.example --seed 29 --writes 128 --sample 39 --no-bind-init
+python -m scripts.example --seed 29 --writes 128 --sample 39 --tail-keys 8
 
 python3.13 -m venv .venv
 source .venv/bin/activate
@@ -18,7 +19,7 @@ python -m pip install -r requirements-analysis.txt
 python -m scripts.replay --figures outputs/figures
 ```
 
-`scripts.replay` 用临时目录重建结果，不读取原表作为计算输入。它核对 69 份合成预测文件的原始字节摘要、9 个末步语言模型的重评 NLL、39 次训练的步号和吞吐、历史采样分母、两套分析口径及 64 档计时，最后比较 40 份派生文件。`--figures` 才会另外写图。详见[结果字典](../results/README.md)。
+`scripts.replay` 用临时目录重建结果，不读取原表作为计算输入。它核对 99 份合成预测文件的原始字节摘要、9 个末步语言模型的重评 NLL、39 次训练的步号和吞吐、历史采样分母、两套分析口径及 64 档计时，最后比较 43 份派生文件。`--figures` 才会另外写图。详见[结果字典](../results/README.md)。
 
 可选严格模式：`python -m scripts.replay --history --streams` 重建历史 Python 源码摘要，并逐批重新生成合成训练流。`--history` 需要完整的原始 Git 历史，下载 ZIP 或浅克隆时省略。第 3 节处理完文本后可再加 `--stories data/stories` 重放三种子 LM 的打乱顺序和训练标签。重放只读 token，不会读入模型。
 
@@ -68,6 +69,10 @@ python -m scripts.cloud factor --task recall --id factor-123 --source recall-123
 python -m scripts.cloud factor --task recall --id factor-nobind --source nobind-123 --no-bind-init --gpu A100-80GB --seconds 360 --archs gated_delta
 python -m scripts.cloud diagnose --task recall --id diagnose-nobind --source nobind-123 --no-bind-init --gpu A100-80GB --seconds 600
 
+# 键多样性：每种初始化另测 8 档，其他 3 档从上面的 diagnose 结果复用
+python -m scripts.cloud diversity --task recall --id keys-bind --source recall-123 --gpu A100-80GB --seconds 720
+python -m scripts.cloud diversity --task recall --id keys-nobind --source nobind-123 --gpu A100-80GB --seconds 720 --no-bind-init
+
 python -m scripts.cloud upload --id stories-v1
 python -m scripts.cloud pilot --task lm --id pilot-b02 --gpu A100-80GB --seconds 600
 python -m scripts.cloud train --task lm --id lm-17 --gpu A100-80GB --seeds 17 --seconds 2100
@@ -97,14 +102,26 @@ python -m scripts.diagnose artifacts/diagnose-nobind --output "$out/nobind"
 python -m scripts.patching artifacts/patch-123 --output "$out"
 python -m scripts.patching artifacts/factor-123 --factorial --output "$out"
 python -m scripts.patching artifacts/factor-nobind --factorial --output "$out/nobind"
+python -m scripts.diversity --root "$out" --inputs artifacts/keys-bind artifacts/keys-nobind
 python -m scripts.archive --output "$out/raw" \
   artifacts/{pilot-a02,pilot-b02,learn-a01,recall-123,nobind-123,lm-17,lm-29-43} \
-  artifacts/{test-123,test-nobind,diag-123,diagnose-nobind,patch-123,factor-123,factor-nobind,speed-a01,boundary-17,boundary-29-43}
+  artifacts/{test-123,test-nobind,diag-123,diagnose-nobind,patch-123,factor-123,factor-nobind,keys-bind,keys-nobind,speed-a01,boundary-17,boundary-29-43}
 python -m scripts.measurements --root "$out" --streams --stories data/stories
 python -m scripts.summary --root "$out"
 python -m scripts.boundaries --root "$out"
 python -m scripts.oracles --output "$out/shortcuts.csv"
 python -m scripts.replay --root "$out" --figures "$out/figures"
+```
+
+## 6. 重新排版报告
+
+随仓库提供[报告 PDF](report.pdf)和[源文件](report.tex)。以下操作在仓库根目录执行，使用第 1 节的 Python 环境。另需 XeLaTeX、`ctex`、`tikz`、`booktabs`、`fancyhdr`，以及 Noto Serif/Sans CJK SC（含粗体）、TeX Gyre Pagella/Heros、DejaVu Sans Mono 字体。中间图使用矢量 PDF，README 使用 PNG，两者由相同数据和绘图代码生成。
+
+```bash
+python -m scripts.figures --format pdf --output outputs/report/figures
+xelatex -interaction=nonstopmode -halt-on-error -output-directory=outputs/report docs/report.tex
+xelatex -interaction=nonstopmode -halt-on-error -output-directory=outputs/report docs/report.tex
+# 阅读 outputs/report/report.pdf；第二遍生成完整书签和页码
 ```
 
 ## 试跑和失败记录
@@ -115,7 +132,7 @@ python -m scripts.replay --root "$out" --figures "$out/figures"
 | H100 试跑 | 当前 FLA 对 Hopper + Triton 3.6 的 gated backward 有显式正确性保护，提前退出；[本地预检](../scripts/cloud.py)对这套组合拒绝启动递推训练。离线编译 SM90 不等于该反向路径通过。 |
 | 40 GB 申请收到 80 GB | 预实验在硬件检查退出；正式计算显式请求 A100-80GB。不同批次实际有 PCIe 与 SXM4 两种设备，[运行表](../results/runs.csv)逐批标明。整网测速在同一张 SXM4 上完成。 |
 | 单批过拟合与泛化 | 61 步固定批次上五组训练准确率都到 100%，但 Delta、GDN 在 32 对独立 8 键普通召回样本上均为 0%。改用随机新样本课程；开发种子 101 的主条件 64 对均通过后才冻结配置。 |
-| 主条件饱和 | 保持原终点、原末步和所有种子，另报[事前冻结的诊断](freeze.md)，以及事后提出的[单位置交换与去绑定复核](followup.md)与[故事边界检验](boundary.md)。合成和 LM 在不同工作区并行；不根据对方结果改变超参。 |
+| 主条件饱和 | 保持原终点、原末步和所有种子，另报[事前冻结的诊断](freeze.md)，以及事后提出的[单位置交换与去绑定复核](followup.md)、[键多样性对照](diversity.md)与[故事边界检验](boundary.md)。合成和 LM 在不同工作区并行；不根据对方结果改变超参。 |
 
 以上失败未作为零分或零延迟混入汇总。公开数值档案只含成功批次。具体验证设置和测量边界见[实现说明](implementation.md)。
 
