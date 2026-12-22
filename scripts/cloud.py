@@ -11,8 +11,15 @@ import subprocess
 import sys
 from time import perf_counter
 
-from gdnlab.model import ARCHS, LM_ARCHS, parameter_count
-from gdnlab.train import PILOT_STEPS, Plan, SEEDS, digest_file, write_json
+from gdnlab.model import (
+    ARCHS,
+    BR_LM_ARCHS,
+    BR_SIZES,
+    LM_ARCHS,
+    RECALL_SCALES,
+    parameter_count,
+)
+from gdnlab.train import BR_LM_STEPS, PILOT_STEPS, Plan, SEEDS, digest_file, write_json
 
 VOLUME = "sellm-gdn-v1"
 PACKAGES = (
@@ -40,25 +47,48 @@ def cli(argv=None):
             "factor",
             "boundary",
             "speed",
+            "sys_125m",
+            "eval_br",
+            "eval_recall_v2",
             "get",
             "upload",
         ),
     )
-    p.add_argument("--task", choices=("recall", "lm"), default="recall")
-    p.add_argument("--id", required=True, help="Unique run ID, never overwritten")
+    p.add_argument("--task", choices=("recall", "lm"))
+    p.add_argument("--scale", type=str.lower, choices=BR_SIZES)
     p.add_argument(
-        "--gpu", choices=("A100-40GB", "A100-80GB", "H100!"), default="A100-40GB"
+        "--shapes", nargs="+", metavar="BxL", help="sys_125m: e.g. 1x2048 8x4096"
     )
+    p.add_argument(
+        "--reps",
+        action="append",
+        metavar="OP:WARMUP,WALL,EVENT",
+        help="sys_125m: override counts per operation, e.g. prefill:5,20,20",
+    )
+    variants = ("no_conv", "no_gate", "l1_norm")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--ablation", choices=("none", *variants))
+    group.add_argument("--ablations", nargs="+", choices=variants)
+    p.add_argument(
+        "--targets-file", type=Path, help="JSON array of final B-R checkpoints"
+    )
+    p.add_argument("--retrieval-file", type=Path, help="frozen B-R retrieval recipe")
+    p.add_argument("--retrieval-only", action="store_true")
+    p.add_argument("--resume-from")
+    p.add_argument("--checkpoint-every", type=int)
+    p.add_argument("--corpus", help="B-R corpus directory relative to the volume root")
+    p.add_argument("--id", required=True, help="Unique run ID, never overwritten")
+    p.add_argument("--gpu", choices=("A100-40GB", "A100-80GB", "H100!"))
     p.add_argument(
         "--hourly", type=float, help="Total estimated USD per GPU hour including host"
     )
-    p.add_argument("--seconds", type=int, default=600)
-    p.add_argument("--archs", nargs="+", choices=ARCHS)
+    p.add_argument("--seconds", type=int)
+    p.add_argument("--archs", nargs="+", choices=ARCHS + ("hybrid_h1",))
     p.add_argument("--seeds", nargs="+", type=int)
     p.add_argument("--steps", type=int)
     p.add_argument("--lr", type=float)
     p.add_argument("--source", default="")
-    p.add_argument("--validation-every", type=int, default=256)
+    p.add_argument("--validation-every", type=int)
     p.add_argument("--no-bind-init", action="store_true")
     p.add_argument(
         "--weights", action="store_true", help="also download final checkpoints"
@@ -69,6 +99,88 @@ def cli(argv=None):
         help="opt into remote access and paid computation",
     )
     a = p.parse_args(argv)
+    if a.seconds is None:
+        a.seconds = 3600 if a.mode == "sys_125m" else 600
+    if a.mode == "sys_125m":
+        if a.scale != "125m" or a.task not in (None, "lm") or a.corpus or a.source:
+            p.error("sys_125m requires --scale 125m and synthetic inputs")
+    elif a.shapes or a.reps:
+        p.error("--shapes and --reps require sys_125m")
+    if a.retrieval_only and (a.mode != "eval_br" or not a.retrieval_file):
+        p.error("--retrieval-only requires eval_br and --retrieval-file")
+    if a.retrieval_file and a.mode != "eval_br":
+        p.error("--retrieval-file requires eval_br")
+    if a.mode in ("eval_br", "eval_recall_v2"):
+        lm = a.mode == "eval_br"
+        if (
+            a.scale not in (("50m",) if lm else RECALL_SCALES)
+            or (lm and a.gpu != "A100-80GB")
+            or a.targets_file is None
+            or a.task not in (None, "lm" if lm else "recall")
+        ):
+            p.error(
+                f"{a.mode} requires a matching --scale, A100-80GB and --targets-file PATH"
+            )
+        if (
+            a.archs
+            or a.seeds
+            or a.source
+            or a.steps is not None
+            or a.lr is not None
+            or a.ablation not in (None, "none")
+        ):
+            p.error(
+                f"{a.mode} uses only the checkpoint specifications in --targets-file"
+            )
+    elif a.targets_file:
+        p.error("--targets-file requires eval_br or eval_recall_v2")
+    if a.ablations:
+        if (a.mode, a.scale) != ("pilot", "50m"):
+            p.error("--ablations requires pilot --scale 50m")
+        if len(set(a.ablations)) != len(a.ablations):
+            p.error("duplicate --ablations")
+        if a.archs and a.archs != ["gated_delta"]:
+            p.error("--ablations requires gated_delta")
+        a.ablation = a.ablations[0]
+    if a.scale:
+        if a.mode not in (
+            "pilot",
+            "train",
+            "eval_br",
+            "eval_recall_v2",
+            "sys_125m",
+        ) or a.gpu not in (
+            None,
+            "A100-80GB",
+        ):
+            p.error("B-R requires pilot, train, evaluation or sys_125m on A100-80GB")
+        a.gpu = "A100-80GB"
+        a.task = a.task or ("recall" if a.scale in RECALL_SCALES else "lm")
+        a.ablation = a.ablation or "none"
+        if a.task == "recall" and a.corpus is not None:
+            p.error("synthetic data has no LM corpus")
+        if a.resume_from is not None or a.checkpoint_every is not None:
+            if a.mode != "train" or (
+                a.checkpoint_every is not None and a.checkpoint_every < 1
+            ):
+                p.error("expected B-R training and a positive checkpoint interval")
+        for path in (a.resume_from, a.corpus):
+            if path is not None and (
+                not path or Path(path).is_absolute() or ".." in Path(path).parts
+            ):
+                p.error("expected a volume-relative path")
+        if a.scale in RECALL_SCALES:
+            if a.validation_every not in (None, 128):
+                p.error("recall_v2 requires dev every 128 steps")
+            a.validation_every = 128
+    elif any(
+        v is not None for v in (a.ablation, a.resume_from, a.checkpoint_every, a.corpus)
+    ):
+        p.error("B-R options require --scale")
+    a.gpu = a.gpu or "A100-40GB"
+    a.task = a.task or "recall"
+    if a.validation_every is None:
+        a.validation_every = 256
     for label in (a.id, a.source or a.id):
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,63}", label):
             p.error("use 3–64 lowercase letters, hyphens, digits for run IDs")
@@ -90,6 +202,59 @@ def request_for(a):
         seeds = (17,)
     steps = PILOT_STEPS if a.mode == "pilot" else (1024 if a.task == "recall" else 3052)
     lr = 0.002 if a.task == "recall" else 0.0015
+    br = {}
+    if getattr(a, "scale", None):
+        br = dict(scale=a.scale, ablation=a.ablation)
+        if a.mode in ("eval_br", "eval_recall_v2"):
+            if a.mode == "eval_br":
+                from gdnlab.eval_br import validate_targets
+            else:
+                from gdnlab.eval_recall_v2 import validate_targets
+            targets = json.loads(a.targets_file.read_bytes())
+            validate_targets(targets)
+            if a.retrieval_only:
+                targets = [t for t in targets if t["run_retrieval"]]
+                validate_targets(targets)
+            choices = tuple(dict.fromkeys(t["arch"] for t in targets))
+            seeds = tuple(dict.fromkeys(t["seed"] for t in targets))
+            steps = BR_LM_STEPS if a.mode == "eval_br" else 3072
+        elif a.mode == "sys_125m":
+            from gdnlab import sys_br
+
+            choices, seeds, steps = sys_br.ARCHS, (sys_br.WEIGHT_SEED,), 1
+        elif a.scale == "125m":
+            choices = ("softmax", "gated_delta", "hybrid_h1")
+            if a.mode != "pilot" or not set(a.archs or ()) <= set(choices):
+                raise ValueError("125M is restricted to P3 probes")
+            seeds = (9003,)
+        elif a.scale in RECALL_SCALES:
+            seeds = (9002,) if a.mode == "pilot" else (4101, 4202, 4303)
+            if a.mode == "train":
+                steps = 3072
+        elif a.ablation != "none":
+            choices = ("gated_delta",)
+            seeds = (9002,) if a.mode == "pilot" else (1101,)
+            if a.mode == "train":
+                steps = 2441
+        else:
+            choices = BR_LM_ARCHS if a.mode == "pilot" else ("gated_delta", "delta")
+            seeds = (9001,) if a.mode == "pilot" else (1101, 1202, 1303)
+            if a.mode == "train":
+                steps = 12207
+                if not set(a.archs or ()) <= set(choices):
+                    seeds = (1101,)
+        if a.ablation != "none" and a.scale != "50m":
+            raise ValueError("ablations require 50M")
+        if a.seeds and not set(a.seeds) <= set(seeds):
+            raise ValueError("unexpected seed for B-R configuration")
+        if a.lr is not None and a.lr != lr:
+            raise ValueError("B-R learning rate is frozen")
+        if a.steps is not None and a.steps > steps:
+            raise ValueError("B-R step cap exceeded")
+        if a.resume_from and (
+            len(a.archs or choices) != 1 or len(a.seeds or seeds) != 1
+        ):
+            raise ValueError("resume exactly one architecture and seed")
     plan = Plan(
         a.mode,
         a.task,
@@ -97,9 +262,10 @@ def request_for(a):
         tuple(a.seeds or seeds),
         a.steps if a.steps is not None else steps,
         lr if a.lr is None else a.lr,
-        not a.no_bind_init,
+        not (br or a.no_bind_init),
         a.source,
         a.validation_every,
+        **br,
     )
     if (
         a.gpu == "H100!"
@@ -129,7 +295,29 @@ def request_for(a):
             arch: parameter_count(plan.config(arch)) for arch in plan.archs
         },
     )
-    if a.task == "lm":
+    if br:
+        if a.mode in ("eval_br", "eval_recall_v2"):
+            req["targets"] = targets
+        if a.mode == "eval_br":
+            if a.retrieval_only:
+                req["retrieval_only"] = True
+            if a.retrieval_file or any(t["run_retrieval"] for t in targets):
+                from gdnlab.retrieval_br import materialize
+
+                recipe = a.retrieval_file or Path("configs/br_retrieval_1k2k.json")
+                req["retrieval"] = json.loads(recipe.read_bytes())
+                materialize(req["retrieval"])
+        if a.ablations:
+            req["ablations"] = list(a.ablations)
+        if a.mode == "sys_125m":
+            req.update(sys_br.options(a.shapes, a.reps))
+        elif a.task == "lm" and not a.retrieval_only:
+            req["corpus"] = a.corpus or "fineweb-edu"
+        if a.resume_from is not None:
+            req["resume_from"] = a.resume_from
+        if a.checkpoint_every is not None:
+            req["checkpoint_every"] = a.checkpoint_every
+    elif a.task == "lm":
         req["stories"] = json.loads(Path("configs/stories.json").read_text())
     return req
 
@@ -184,7 +372,10 @@ def fetch(volume, run_id, weights=False, expected=None, base=Path("artifacts")):
     if not {"request.json", "result.json", "events.jsonl"} <= set(files):
         raise ValueError("missing required outputs")
     for name, metadata in files.items():
-        if not re.fullmatch(r"[a-z0-9_-]+\.(json|jsonl|pt)", name):
+        if not re.fullmatch(
+            r"[a-z0-9_-]+\.(?:json|jsonl|pt|resume(?:\.prev)?\.pt|from-[0-9]+\.jsonl)",
+            name,
+        ):
             raise ValueError(f"unexpected artifact name {name}")
         if name.endswith(".pt") and not weights:
             continue

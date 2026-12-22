@@ -1,0 +1,18 @@
+[
+  {
+    "arch": "gated_delta",
+    "seed": 1101,
+    "steps": 12207,
+    "weight_sha256": "777e91132ad444b3c612815b0763bb0daa79f83d9e25806bc1292c6fdcf119f3",
+    "run_id": "br-lm-gdn-1101",
+    "run_retrieval": true
+  },
+  {
+    "arch": "gated_add",
+    "seed": 1101,
+    "steps": 12207,
+    "weight_sha256": "b6b684b5c75eff1b313b78e1efa3fed21953d5ab485804d40a87bed48f411dd3",
+    "run_id": "br-lm-gated-add-1101-res",
+    "run_retrieval": true
+  }
+]

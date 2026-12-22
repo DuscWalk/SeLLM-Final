@@ -1,6 +1,6 @@
 """Bounded Modal worker. No accelerator access at import, no automatic retries."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 import gc
 import importlib.metadata
@@ -14,6 +14,7 @@ import traceback
 
 import torch
 
+from .corpus import ShardedCorpus
 from .data import Stories
 from .train import Plan, digest_file, fit, test_checkpoint, write_json
 from .verify import verify_cuda
@@ -56,6 +57,16 @@ def sync_tuning(local, shared, *, restore):
         (dst / name).write_bytes(raw)
         count += 1
     return count
+
+
+def _publish_files(out):
+    manifest = {
+        p.name: dict(bytes=p.stat().st_size, sha256=digest_file(p))
+        for p in out.iterdir()
+        if p.is_file() and p.name != "files.json"
+    }
+    write_json(out / "files.json", manifest)
+    return manifest
 
 
 def run(root, request, commit):
@@ -101,51 +112,113 @@ def run(root, request, commit):
             rules = tuple(
                 sorted(
                     {
-                        a in ("delta", "gated_delta")
+                        a in ("delta", "gated_delta", "hybrid_h1")
                         for a in plan.archs
                         if a != "softmax"
                     }
                 )
             )
-            verify_cuda(report, heads=plan.config(plan.archs[0]).heads, rules=rules)
-            sync_tuning(local, shared, restore=False)
-            commit()
-        if plan.mode == "speed":
+            cfg = plan.config(plan.archs[0])
+            checks = (
+                dict(
+                    br=True,
+                    head_dim=cfg.width // cfg.heads,
+                    hybrid_h1="hybrid_h1" in plan.archs,
+                )
+                if plan.scale
+                else {}
+            )
+            verify_cuda(
+                report,
+                heads=cfg.heads,
+                rules=rules,
+                on_rule_done=lambda: (
+                    sync_tuning(local, shared, restore=False),
+                    commit(),
+                ),
+                **checks,
+            )
+        if plan.mode in ("eval_br", "eval_recall_v2", "sys_125m"):
+            if plan.mode == "sys_125m":
+                from .sys_br import benchmark as run_eval
+            elif plan.mode == "eval_br":
+                from .eval_br import run_lm_eval as run_eval
+            else:
+                from .eval_recall_v2 import run_recall_v2_eval as run_eval
+
+            def persist(entry):
+                result["completed"].append(entry)
+                write_json(out / "result.json", result)
+                # Make the completed subset immediately recoverable by fetch().
+                _publish_files(out)
+                commit()
+
+            run_eval(plan, root, request, out, report, guard, on_complete=persist)
+        elif plan.mode == "speed":
             from .speed import benchmark
 
             result["completed"] = benchmark(plan, out, report, guard, commit)
         else:
             for seed in plan.seeds:
                 stories = None
-                if plan.task == "lm":
+                if plan.task == "lm" and plan.scale:
+                    stories = ShardedCorpus(root / request["corpus"], seed)
+                elif plan.task == "lm":
                     stories = Stories(root / "stories", seed)
                     if stories.manifest != request["stories"]:
                         raise ValueError("unexpected TinyStories manifest")
+                variants = (
+                    request.get("ablations")
+                    if plan.mode == "pilot" and plan.scale == "50m"
+                    else None
+                )
                 for arch in plan.archs:
-                    guard()
-                    gc.collect()
-                    torch.cuda.empty_cache()
-                    if plan.mode == "boundary":
-                        from .boundary import boundary
+                    for ab in variants or (plan.ablation,):
+                        guard()
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                        if plan.mode == "boundary":
+                            from .boundary import boundary
 
-                        entry = boundary(plan, arch, seed, out, stories, report, guard)
-                    elif plan.mode in ("patch", "factor"):
-                        from .patches import run_patch
+                            entry = boundary(
+                                plan, arch, seed, out, stories, report, guard
+                            )
+                        elif plan.mode in ("patch", "factor"):
+                            from .patches import run_patch
 
-                        entry = run_patch(plan, arch, seed, out, report, guard)
-                    elif plan.mode in ("diagnose", "diversity"):
-                        from .diagnostics import diagnose
+                            entry = run_patch(plan, arch, seed, out, report, guard)
+                        elif plan.mode in ("diagnose", "diversity"):
+                            from .diagnostics import diagnose
 
-                        entry = diagnose(plan, arch, seed, out, report, guard)
-                    elif plan.mode == "test":
-                        entry = test_checkpoint(plan, arch, seed, out, report)
-                    else:
-                        entry = fit(plan, arch, seed, out, stories, report, guard)
-                    result["completed"].append(entry)
-                    write_json(out / "result.json", result)
-                    commit()
+                            entry = diagnose(plan, arch, seed, out, report, guard)
+                        elif plan.mode == "test":
+                            entry = test_checkpoint(plan, arch, seed, out, report)
+                        elif plan.scale:
+                            resume = request.get("resume_from")
+                            entry = fit(
+                                replace(plan, ablation=ab) if variants else plan,
+                                arch,
+                                seed,
+                                out,
+                                stories,
+                                report,
+                                guard,
+                                resume_from=root / resume if resume else None,
+                                checkpoint_every=request.get("checkpoint_every"),
+                            )
+                        else:
+                            entry = fit(plan, arch, seed, out, stories, report, guard)
+                        result["completed"].append(entry)
+                        write_json(out / "result.json", result)
+                        commit()
         result["tuning_added"] = sync_tuning(local, shared, restore=False)
         result["status"] = "ok"
+        if plan.mode == "sys_125m" and any(
+            cell["status"] != "ok"
+            for shape in result["completed"]
+            for cell in shape["cells"]
+        ):
+            result["status"] = "partial"
     except Exception as exc:
         result["status"] = (
             "oom" if isinstance(exc, torch.cuda.OutOfMemoryError) else "error"
@@ -154,11 +227,6 @@ def run(root, request, commit):
         report("failed", kind=type(exc).__name__, message=str(exc)[:300])
     result.update(seconds=elapsed(), ended=now())
     write_json(out / "result.json", result)
-    manifest = {
-        p.name: dict(bytes=p.stat().st_size, sha256=digest_file(p))
-        for p in out.iterdir()
-        if p.is_file()
-    }
-    write_json(out / "files.json", manifest)
+    manifest = _publish_files(out)
     commit()
     return dict(status=result["status"], seconds=elapsed(), files=manifest)

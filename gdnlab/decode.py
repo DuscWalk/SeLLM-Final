@@ -1,4 +1,4 @@
-"""Fused, out-of-place one-token update and readout (inference only)."""
+"""Fused one-token update and readout (out of place by default; inference only)."""
 
 import os
 
@@ -43,7 +43,7 @@ def _decode(
     tl.store(Y + bh * DV + rows, tl.sum(new * q[None, :], axis=1), rows < DV)
 
 
-def decode(q, k, v, g, beta, state, *, delta=True):
+def decode(q, k, v, g, beta, state, *, delta=True, inplace=False):
     """Vectors [B,H,D], scalars [B,H], FP32 state [B,H,V,K]."""
     if (
         q.ndim != 3
@@ -78,7 +78,15 @@ def decode(q, k, v, g, beta, state, *, delta=True):
         raise ValueError("non-empty, K<=256 and int32-indexable tensors required")
     tv = 8
     y = torch.empty_like(v, memory_format=torch.contiguous_format)
-    nxt = torch.empty_like(state, memory_format=torch.contiguous_format)
+    # Each program reads and writes exclusively its own complete rows. Aliasing
+    # S and Next is safe; reject layouts that would require a temporary S.
+    if inplace and not state.is_contiguous():
+        raise ValueError("in-place decode requires contiguous state")
+    nxt = (
+        state
+        if inplace
+        else torch.empty_like(state, memory_format=torch.contiguous_format)
+    )
     _decode[(g.numel(), triton.cdiv(dv, tv))](
         *(x.contiguous() for x in (q, k, v, g, beta, state)),
         y,

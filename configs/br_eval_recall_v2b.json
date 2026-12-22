@@ -1,0 +1,122 @@
+[
+  {
+    "run_id": "br-recall-v2b-4101",
+    "arch": "add",
+    "seed": 4101,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "e1fde2285f35514f650c59c1d6f3b82dc00961c9ce9c4453bbbcfd6e68177865"
+  },
+  {
+    "run_id": "br-recall-v2b-4101-gadd",
+    "arch": "gated_add",
+    "seed": 4101,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "43973e00bfb366a8d11c8751f0c45032b2fe05ecdafd5f568e7f3c251a2d68e8"
+  },
+  {
+    "run_id": "br-recall-v2b-4101-rest",
+    "arch": "delta",
+    "seed": 4101,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "5ca6aeaf228a57e54f60e540c5ac839aa40e4c897ecef415fcab88ad621a072a"
+  },
+  {
+    "run_id": "br-recall-v2b-4101-rest",
+    "arch": "gated_delta",
+    "seed": 4101,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "41ea8f4942906bebdeae001a4d5d643584a6e623ee616b7f392a6054ed85c9f4"
+  },
+  {
+    "run_id": "br-recall-v2b-4101-rest",
+    "arch": "softmax",
+    "seed": 4101,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "9d1f24c72ad99d202811fea7a3fd435b8185acfa99563661703a47886c5fe27f"
+  },
+  {
+    "run_id": "br-recall-v2b-4202",
+    "arch": "add",
+    "seed": 4202,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "807b1ea33a3418868ce2d021921c9522dea7c4838894a4c907c4366ec064a450"
+  },
+  {
+    "run_id": "br-recall-v2b-4202",
+    "arch": "gated_add",
+    "seed": 4202,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "1b5bda9433631d2c267bb981e69d81a49d95c38a28ecf16717460ace5ede600d"
+  },
+  {
+    "run_id": "br-recall-v2b-4202",
+    "arch": "delta",
+    "seed": 4202,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "39b50209fd971361fec0b65140e4fe1eb7e43d72e9ab93c4fe134b8b1b057dca"
+  },
+  {
+    "run_id": "br-recall-v2b-4202",
+    "arch": "gated_delta",
+    "seed": 4202,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "1be8273db9a2914cd8389e7d0139418b28496b6b12a5827784aca0c7307e27c2"
+  },
+  {
+    "run_id": "br-recall-v2b-4202-sfx",
+    "arch": "softmax",
+    "seed": 4202,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "ccac700d3915e5b9b8561a515b02ecaaa38f489b9b4732dae15e5ef94d22fb6b"
+  },
+  {
+    "run_id": "br-recall-v2b-4303",
+    "arch": "add",
+    "seed": 4303,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "6b11731cc40dd73eff8436e51be5ee5d969862060fd29165e4281be17edd8b2b"
+  },
+  {
+    "run_id": "br-recall-v2b-4303",
+    "arch": "gated_add",
+    "seed": 4303,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "cdd7debbcf8835e13f5b4ad549c13b957a85cce2091f54991178b70988da44f6"
+  },
+  {
+    "run_id": "br-recall-v2b-4303",
+    "arch": "delta",
+    "seed": 4303,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "c2445a359ec45239fe04c9b3708edef8815164f7dec20fbb611212ff6e39e8d7"
+  },
+  {
+    "run_id": "br-recall-v2b-4303",
+    "arch": "gated_delta",
+    "seed": 4303,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "ddd94b28b8244a94c8fbc6966386ca9c5a1a968cf95e2896b9681cb216acd35a"
+  },
+  {
+    "run_id": "br-recall-v2b-4303",
+    "arch": "softmax",
+    "seed": 4303,
+    "scale": "recall_v2b",
+    "steps": 3072,
+    "weight_sha256": "9b8664289fb1671c8d43bc662d04c427c38648f753c655f2f9f34cd0eefc0c72"
+  }
+]

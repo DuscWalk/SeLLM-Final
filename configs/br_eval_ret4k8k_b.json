@@ -1,0 +1,26 @@
+[
+  {
+    "arch": "delta",
+    "seed": 1101,
+    "steps": 12207,
+    "weight_sha256": "ce3638b14af88f737b7c460a0492c68137f37ef53849b675b55d8b6b61b81990",
+    "run_id": "br-lm-delta-1101-res",
+    "run_retrieval": true
+  },
+  {
+    "arch": "softmax",
+    "seed": 1101,
+    "steps": 12207,
+    "weight_sha256": "3e86ad45975cddea6870c0f4793569ca9f08b0b9b71eda5aee57f80ade3971d1",
+    "run_id": "br-lm-softmax-1101",
+    "run_retrieval": true
+  },
+  {
+    "arch": "hybrid_h1",
+    "seed": 1101,
+    "steps": 12207,
+    "weight_sha256": "ce3b635fab5127e9d3730f80c02d581b280330e5cf8caf706a6e7e2921a2693f",
+    "run_id": "br-lm-h1-1101-res",
+    "run_retrieval": true
+  }
+]
