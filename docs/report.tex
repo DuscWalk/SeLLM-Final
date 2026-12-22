@@ -45,32 +45,36 @@
 \begin{document}
 \color{ink}
 
-% ======================= PAGE 1: SUMMARY =======================
-\pdfbookmark[1]{问题与主要结果}{summary}
+% ======================= PAGE 1: ABSTRACT & INTRODUCTION =======================
+\begingroup\setlength{\parskip}{3.0pt plus .2pt}
+\pdfbookmark[1]{摘要与引言}{summary}
 {\sffamily\bfseries\color{teal}\small TECHNICAL REPORT\quad /\quad 2026 大模型技术基础课程大作业\par}
-\vspace{1.5mm}
-{\sffamily\bfseries\fontsize{22}{28}\selectfont Gated DeltaNet：算法复现、缩放预训练、记忆机制与 125M 推理效率研究\par}
-\vspace{1.5mm}
+\vspace{1mm}
+{\sffamily\bfseries\fontsize{20.5}{25}\selectfont Gated DeltaNet：算法复现、缩放预训练、记忆机制与 125M 推理效率研究\par}
+\vspace{1mm}
 {\sffamily\small\color{muted}作者：DuscWalk（单人完成，实名与学号见 Moodle 提交记录）\qquad 2026 年 12 月\par}
 \vspace{1mm}
 
-本项目复现 Yang、Kautz、Hatamizadeh 在 ICLR 2025 提出的 \textbf{Gated DeltaNet}（\href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}），并在单卡 A100-80GB 上按预注册协议（\code{docs/protocol-br.md}）开展四组受控实验：50M 语言模型预训练（9 模型、3.6B tokens）与 Table S.1 消融、零样本外评与 2K$\to$8K 外推检索、无先验合成记忆（15 模型）以及 125M 四档推理效率剖分。全部模型均从随机初始化训练，未使用预训练权重。
+\boxnote{\key{摘要：} 本项目复现 Yang、Kautz、Hatamizadeh 在 ICLR 2025 提出的 \textbf{Gated DeltaNet}（\href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}），独立实现逐步递推、带非零初态的扩展 WY 分块三角求解与单步 Triton 解码核，并在单卡 A100-80GB 上按预注册协议（\code{docs/protocol-br.md}）开展四组随机初始化受控实验：FineWeb-Edu 50M 预训练（9 模型、3.6B tokens）与 Table S.1 消融、零样本外评与 2K$\to$8K 外推检索、无先验合成记忆（15 模型）以及 125M E0–E3 推理剖分。主终点上，Full GDN 相对配对 DeltaNet 在 4,206 篇 FineWeb-Edu 测试文档上的三对种子 NLL 均值差为 $\bar\Delta=-0.06565\pm 0.00918$ nat/token（95\% CI $[-0.06639,-0.06495]$），满足 Tier I 门槛；其余实验分别拆解了遗忘门与 Delta 纠错在检索和干扰记忆中的分工，以及 125M 推理中缓存拷贝、掩码回退与主机调度的真实占比。}
 
-\boxnote{\key{主终点结论（Tier I）：} 在独立 FineWeb-Edu 测试集（4,206 篇、4,995,941 内容 token）上，50M Full GDN 相对配对 DeltaNet 的三对种子（1101/1202/1303）末步 NLL 差值均为负（$-0.0551$、$-0.0708$、$-0.0711$），均值 $\bar\Delta = -0.06565 \pm 0.00918$ nat/token，10,000 次文档配对 bootstrap 95\% 置信区间为 $[-0.06639, -0.06495]$，上界低于预注册阈值 $-\epsilon=-0.005$，满足 Tier I 条件。}
+\par\vspace{5pt}\pdfbookmark[1]{引言与选题背景}{sec01}{\sffamily\bfseries\color{teal}\small 01\quad /\quad 引言与选题背景\par}\vspace{1pt}{\sffamily\bfseries\color{ink}\fontsize{15.5}{19}\selectfont 研究背景、核心问题与主要发现\par}\vspace{1pt}
 
-\vspace{0.5mm}
-\image[0.80]{br_fig1_lm_primary}
+\sub{1.1 选题背景与研究动机}
+标准 Softmax 注意力在自回归生成时需缓存全部历史键值，显存与访存随长度 $L$ 线性膨胀，prefill 计算呈 $O(L^2)$ 增长。线性递推模型将历史压缩进固定大小的状态矩阵 $S_t\in\mathbb{R}^{d_v\times d_k}$，读写复杂度与 $L$ 无关，但在有限容量下面临一对矛盾：纯累加写入无法擦除旧值；仅靠标量遗忘门（如 Mamba-2 类全局衰减）会在清除旧记录时连带削弱无关记忆；仅靠秩-1 投影改写的 DeltaNet 则缺少快速清理无用通道的机制，长上下文下仍会出现状态饱和。
 
-\sub{四个主要发现}
-\textbf{语言建模收益主要来自衰减门，Delta 纠错再贡献增量改善（第 2–4 节）。} 50M 五架构在 FineWeb-Edu 测试集上的 NLL 排序为 Hybrid H1 $\approx$ Full GDN $<$ Gated Add $<$ DeltaNet $<$ Softmax；WikiText 与 LAMBADA 均由 GDN 三种子胜出。80M 早期消融中，去短卷积损失最大（$+0.0864$ nat）且梯度裁剪翻倍，去输出门次之（$+0.0777$ nat），L1 替代 L2 影响轻微（$+0.0056$ nat）。
+Yang 等人提出的 Gated DeltaNet（GDN）将 Mamba-2 风格的逐头遗忘门与 Delta 纠错结合，并构造 GDN 与局部滑窗注意力交替的混合架构 GatedDeltaNet-H1。原论文在 1.3B $\times$ 100B 规模下报告了整体指标；本项目在单卡可控规模下通过严格参数匹配、同种子共享初始化与单因素消融，独立检验 GDN 及其核心组件在语言建模、长程检索、干扰记忆与推理效率上的真实作用边界。
 
-\textbf{长程检索呈现记忆与解码分离及三类架构分化（第 5 节）。} 超出 2048 训练长度后，未缩放 RoPE Softmax 在 PG-19/Qasper 与 4K/8K 检索上同步崩塌；Hybrid H1 在 $W=1024$ 窗内继续保持精确拷贝，窗外退回机会值；Full GDN 与 DeltaNet 在 8K 全深度保持 100\% 的 16 候选条件似然命中（置换跟随 100\%），但开放贪心生成陷于重复背景词（0\%）；无 Delta 纠错的 Gated Add 随距离跌至 14.8\%。
+\sub{1.2 四个核心问题与主要发现}
+\textbf{问题 1：遗忘门与 Delta 纠错对语言建模各自贡献多少？（第 2–4 节）} 50M 五架构在 FineWeb-Edu 测试集上的 NLL 排序为 Hybrid H1 $\approx$ Full GDN $<$ Gated Add $<$ DeltaNet $<$ Softmax，WikiText 与 LAMBADA 均由 GDN 三种子胜出。种子 1101 拆解显示衰减门贡献主要改善（$-0.0486$ nat），Delta 纠错再降 $-0.0065$ nat；80M 早期消融中去短卷积损失最大（$+0.0864$ nat 且裁剪翻倍），去输出门次之（$+0.0777$ nat），L1 替代 L2 影响轻微（$+0.0056$ nat）。
 
-\textbf{干扰压力下衰减与纠错缺一不可（第 6 节）。} 修正初版快衰减初始化导致的训练停滞后，零 \code{bind_init} 的 \code{recall_v2b} 上 GDN $-$ DeltaNet 配对压力 AUC 为 $+0.0644 \pm 0.0398$（95\% CI $[+0.0431, +0.0855]$）。Gated Add 因缺少定向改写靠激进衰减抹除了无关键（AUC 仅 0.1624）。固定 128 次写入的键多样性对照把秩-1 覆盖（$d=1$ 时 GDN/Delta 99.7\%）与超容量衰减优势（$d=96$ 时 GDN 为 Delta 的 2.5$\times$）拆开。
+\textbf{问题 2：2K$\to$8K 外推与 1K–8K 检索中，三类架构如何分化？（第 5 节）} 超出 2048 训练长度后，未缩放 RoPE Softmax 在 PG-19/Qasper 与 4K/8K 检索上同步崩塌；Hybrid H1 在 $W=1024$ 窗内保持精确拷贝、窗外退回机会值；Full GDN 与 DeltaNet 在 8K 全深度保持 100\% 16 候选条件似然（置换跟随 100\%），但自由贪心生成陷于重复背景词（0\%），呈现记忆与解码分离；无 Delta 纠错的 Gated Add 随距离跌至 14.8\%。
 
-\textbf{125M 推理速度受缓存拷贝与掩码路径主导（第 7 节）。} 在 $B=8, L=32\text{K}$ 上，GDN 逻辑缓存仅 37.3 MiB（比 Softmax 9.00 GiB 小 247$\times$），H1 预填充最快（665 ms）。Softmax E0 解码慢（4,318 ms）的 76\% 来自 \code{torch.cat} 拷贝，预分配索引写（E1）降至 1,049 ms；静态布尔掩码（E2/E3）则会触发掩码 SDPA 回退。同时我们按门控如实记录了 12 层随机权重 BF16 递推 64 步相对全前缀分块的舍入漂移。
+\textbf{问题 3：无先验合成记忆中，遗忘门与纠错项在干扰压力下是否互补？（第 6 节）} 修正初版快衰减初始化导致的停滞后，零 \code{bind_init} 的 \code{recall_v2b} 上 GDN $-$ DeltaNet 配对压力 AUC 为 $+0.0644 \pm 0.0398$（95\% CI $[+0.0431, +0.0855]$）；Gated Add 缺定向改写，靠强衰减抹除无关键（AUC 0.1624）。固定 128 次写入的键多样性对照拆开了秩-1 覆盖（$d=1$ 时 GDN/Delta 99.7\%）与超容量衰减优势（$d=96$ 时 GDN 为 Delta 的 2.5$\times$）。
 
-\smallnote{计算量边界：原论文 1.3B $\times$ 100B 代理训练量为 $7.8\times 10^{20}$ FLOPs；本项目 50M Full GDN 为 $1.20\times 10^{17}$ FLOPs，约原规模 1/6,501（0.0154\%），且设 \code{expand_k=expand_v=1.0}。所有结论限定于本缩放设置，不外推替代 1.3B 排名。}
+\textbf{问题 4：125M 推理速度受算法复杂度还是实现路径主导？（第 7 节）} $B=8, L=32\text{K}$ 下 GDN 逻辑缓存仅 37.3 MiB（比 Softmax 9.00 GiB 小 247$\times$），H1 prefill 最快（665 ms）。Softmax E0 解码慢（4,318 ms）的 76\% 来自 \code{torch.cat} 拷贝，预分配索引写（E1）降至 1,049 ms；静态布尔掩码（E2/E3）触发掩码 SDPA 回退。同时按门控记录了 12 层随机权重 BF16 递推 64 步的舍入漂移。
+
+\smallnote{计算量边界：原论文 1.3B $\times$ 100B 代理训练量为 $7.8\times 10^{20}$ FLOPs；本项目 50M Full GDN 为 $1.20\times 10^{17}$ FLOPs（约 1/6,501），且设 \code{expand_k=expand_v=1.0}。结论限定于本缩放设置，不外推替代 1.3B 排名。}
+\endgroup
 
 % ======================= PAGE 2: METHOD & CONTRACT =======================
 \pagehead{02}{算法复现与数值验收}{状态更新、扩展 WY 与架构配置}
@@ -113,6 +117,8 @@ L1 Norm + SiLU (消融) & 49,991,800 & 33,607,800 & 0.00\% & — & — & — \\
 
 \sub{3.2 探针准入与 9 模型主训练}
 正式训练前先完成 P1/P2/P3 全部 61 步 GPU 探针，核验显存（$\le 68$ GiB）、稳态抖动（$J\le 1.25$）及吞吐门槛。随后在冻结代码下完成 9 次 50M 训练（每模型 12,207 步 $\times$ 32,768 = 399,998,976 目标，九次合计 3.60B tokens；AdamW $\eta_*=0.0015$、100 步 warmup、余弦退火、梯度裁剪 1.0）。全部 109,863 步零非有限值，同种子数据流摘要逐位一致，3 次宿主机休眠中断均通过原子断点无损续训。在打开任何测试指标前封存 9 模型矩阵。
+
+\image[0.78]{br_fig1_lm_primary}
 
 \begin{tbl}{llrrrrrrrr}
 架构 & 种子 & 吞吐(K/s) & Dev NLL & Test NLL & Test PPL & Test bpb & WT PPL & LAMBADA PPL & Greedy \\\oline
