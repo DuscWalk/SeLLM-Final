@@ -11,7 +11,7 @@
 \definecolor{light}{HTML}{DBE6EC}
 \usepackage[colorlinks=true,linkcolor=teal,urlcolor=teal,bookmarksnumbered=true]{hyperref}
 \hypersetup{
-  pdftitle={Gated DeltaNet：算法级复现、缩放预训练、记忆机制与 125M 系统效率实证研究},
+  pdftitle={Gated DeltaNet：算法复现、缩放预训练、记忆机制与 125M 推理效率研究},
   pdfauthor={DuscWalk},
   pdfsubject={2026 大模型技术基础课程大作业}
 }
@@ -22,9 +22,9 @@
 \setCJKsansfont{Noto Sans CJK SC}[BoldFont=Noto Sans CJK SC Bold]
 \setCJKmonofont{Noto Sans CJK SC}
 \pagestyle{fancy}\fancyhf{}
-\fancyhead[L]{\sffamily\small\color{teal}\bfseries GATED DELTANET\quad\color{muted}\mdseries /\quad 方案 B-R 实证研究报告}
+\fancyhead[L]{\sffamily\small\color{teal}\bfseries GATED DELTANET\quad\color{muted}\mdseries /\quad 复现与实证报告}
 \fancyhead[R]{\sffamily\small\color{muted}大模型技术基础\quad 2026}
-\fancyfoot[L]{\sffamily\small\color{muted}\href{https://github.com/DuscWalk/SeLLM-Final}{github.com/DuscWalk/SeLLM-Final}\quad\textperiodcentered\quad 预注册协议与离线可复现结果}
+\fancyfoot[L]{\sffamily\small\color{muted}\href{https://github.com/DuscWalk/SeLLM-Final}{github.com/DuscWalk/SeLLM-Final}\quad\textperiodcentered\quad 公开仓库版（不含个人实名信息）}
 \fancyfoot[R]{\sffamily\color{teal}\bfseries\thepage}
 \renewcommand{\headrulewidth}{0.45pt}\renewcommand{\footrulewidth}{0pt}
 \setlength{\parindent}{0em}\setlength{\parskip}{4.2pt plus .3pt}
@@ -32,6 +32,7 @@
 \setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
 \linespread{1.10}\raggedbottom
 \newcommand{\pagehead}[3]{\clearpage\pdfbookmark[1]{#3}{sec#1}{\sffamily\bfseries\color{teal}\small #1\quad /\quad #2\par}\vspace{1.5pt}{\sffamily\bfseries\color{ink}\fontsize{17}{22}\selectfont #3\par}\vspace{2pt}}
+\newcommand{\inlinehead}[3]{\par\vspace{10pt}\pdfbookmark[1]{#3}{sec#1}{\sffamily\bfseries\color{teal}\small #1\quad /\quad #2\par}\vspace{1.5pt}{\sffamily\bfseries\color{ink}\fontsize{16}{20}\selectfont #3\par}\vspace{2pt}}
 \newcommand{\sub}[1]{\par\vspace{4pt}{\sffamily\bfseries\color{teal}\large #1\par}\nopagebreak}
 \newcommand{\key}[1]{{\sffamily\bfseries\color{teal}#1}}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
@@ -44,52 +45,52 @@
 \begin{document}
 \color{ink}
 
-% ======================= PAGE 1: EXECUTIVE SUMMARY =======================
-\pdfbookmark[1]{摘要与核心结论}{summary}
-{\sffamily\bfseries\color{teal}\small TECHNICAL REPORT\quad /\quad 2026 大模型技术基础课程大作业（方案 B 修订版）\par}
+% ======================= PAGE 1: SUMMARY =======================
+\pdfbookmark[1]{问题与主要结果}{summary}
+{\sffamily\bfseries\color{teal}\small TECHNICAL REPORT\quad /\quad 2026 大模型技术基础课程大作业\par}
 \vspace{1.5mm}
-{\sffamily\bfseries\fontsize{22}{28}\selectfont Gated DeltaNet：算法级复现、缩放预训练、记忆机制与 125M 系统效率实证研究\par}
+{\sffamily\bfseries\fontsize{22}{28}\selectfont Gated DeltaNet：算法复现、缩放预训练、记忆机制与 125M 推理效率研究\par}
 \vspace{1.5mm}
-{\sffamily\small\color{muted}作者：待补充（GitHub：DuscWalk，单人完成）\qquad 学号：待补充\qquad 2026 年 12 月\par}
+{\sffamily\small\color{muted}作者：DuscWalk（单人完成，实名与学号见 Moodle 提交记录）\qquad 2026 年 12 月\par}
 \vspace{1mm}
 
-本项目对 \textbf{Gated DeltaNet}（Yang, Kautz, Hatamizadeh，ICLR 2025，\href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}）进行算法级复现与受限算力下的系统实证研究。所有模型均从随机参数独立训练，严格遵循先冻结、后取数的预注册协议 \code{docs/protocol-br.md}，在单卡 A100-80GB 上以双账号限额（实耗 \$37.70 / \$60.00，零触碰 \$12.30 锁定安全余量）完成了 50M 语言模型预训练（9 模型、3.6B tokens）、Table S.1 早期单因素消融、零样本外评与 2K$\to$8K 长文外推、1K–8K 检索与双负对照、无先验合成记忆（15 模型）及 125M E0–E3 系统效率画像。
+本项目复现 Yang、Kautz、Hatamizadeh 在 ICLR 2025 提出的 \textbf{Gated DeltaNet}（\href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}），并在单卡 A100-80GB 上按预注册协议（\code{docs/protocol-br.md}）开展四组受控实验：50M 语言模型预训练（9 模型、3.6B tokens）与 Table S.1 消融、零样本外评与 2K$\to$8K 外推检索、无先验合成记忆（15 模型）以及 125M 四档推理效率剖分。全部模型从随机初始化训练，双账号实际云端支出合计 \$37.59 / \$60.00。
 
-\boxnote{\key{唯一预注册主终点（Tier I）：} 在独立 FineWeb-Edu 测试集（4,206 篇、4,995,941 内容 token）上，50M Full GDN 相对配对 DeltaNet 的三对种子（\code{1101/1202/1303}）末步 NLL 差值均为负：\code{[-0.0551, -0.0708, -0.0711]}，均值 $\bar\Delta = -0.06565 \pm 0.00918$ nat/token，10,000 次同步文档配对 bootstrap 95\% 置信区间为 \code{[-0.06639, -0.06495]}（上界远低于预注册阈值 $-\epsilon=-0.005$），稳定触发 \key{Tier I} 结论。}
+\boxnote{\key{主终点结论（Tier I）：} 在独立 FineWeb-Edu 测试集（4,206 篇、4,995,941 内容 token）上，50M Full GDN 相对配对 DeltaNet 的三对种子（1101/1202/1303）末步 NLL 差值均为负（$-0.0551$、$-0.0708$、$-0.0711$），均值 $\bar\Delta = -0.06565 \pm 0.00918$ nat/token，10,000 次文档配对 bootstrap 95\% 置信区间为 $[-0.06639, -0.06495]$，上界低于预注册阈值 $-\epsilon=-0.005$，满足 Tier I 条件。}
 
 \vspace{0.5mm}
-\image[0.78]{br_fig1_lm_primary}
+\image[0.80]{br_fig1_lm_primary}
 
-\sub{四条可独立证伪的实证主线}
-\textbf{1. 缩放语言建模与组件归因（第 2–4 节）：} 50M 五架构在 FineWeb-Edu test 呈清晰排序：Hybrid H1（3.1380）$\approx$ Full GDN（三核均值 3.1371）$<$ Gated Add（3.1488）$<$ DeltaNet（3.2027）$<$ Softmax（3.2059）；WikiText-2/103 与 LAMBADA 均由 GDN 3/3 种子胜出。80M 早期消融表明短卷积对学习率稳定性与早期拟合贡献最大（$+0.0864$ nat，裁剪数翻倍），输出门次之（$+0.0777$ nat）。
+\sub{四个主要发现}
+\textbf{语言建模收益主要来自衰减门，Delta 纠错再贡献增量改善（第 2–4 节）。} 50M 五架构在 FineWeb-Edu 测试集上的 NLL 排序为 Hybrid H1 $\approx$ Full GDN $<$ Gated Add $<$ DeltaNet $<$ Softmax；WikiText 与 LAMBADA 均由 GDN 三种子胜出。80M 早期消融中，去短卷积损失最大（$+0.0864$ nat）且梯度裁剪翻倍，去输出门次之（$+0.0777$ nat），L1 替代 L2 影响轻微（$+0.0056$ nat）。
 
-\textbf{2. 长文外推与 1K–8K 检索三重机制分离（第 5 节）：} 超过 2048 训练长度后，未缩放 RoPE Softmax 在 PG-19/Qasper 上崩溃（$+1.78\text{..}+2.57$ nat），并在 4K/8K 检索跌至机会值（2.3\%）；Hybrid H1 呈现锐利的 \code{W=1024} 滑窗边界（窗内 100\% 检索与 81–100\% 贪心）；Full GDN 与 DeltaNet 在 8K（4$\times$ 外推）全深度保持 \key{100.0\%} 16 候选检索与 100\% 置换跟随，但贪心因重复背景陷阱为 0.0\%——揭示了\key{记忆与解码分离}；而无 Delta 纠错的 Gated Add 单调崩至 14.8\%。
+\textbf{长程检索呈现记忆与解码分离及三类架构分化（第 5 节）。} 超出 2048 训练长度后，未缩放 RoPE Softmax 在 PG-19/Qasper 与 4K/8K 检索上同步崩塌；Hybrid H1 在 $W=1024$ 窗内继续保持精确拷贝，窗外退回机会值；Full GDN 与 DeltaNet 在 8K 全深度保持 100\% 的 16 候选条件似然命中（置换跟随 100\%），但开放贪心生成陷于重复背景词（0\%）；无 Delta 纠错的 Gated Add 随距离跌至 14.8\%。
 
-\textbf{3. 无先验合成记忆与干扰几何（第 6 节）：} 修正初版 \code{br-recall-v2-4101} 因快衰减 LM 初始化引发的收敛失败后，在零 \code{bind_init} 的 \code{recall_v2b} 上，\key{GDN $-$ DeltaNet 配对压力 AUC $= +0.0644 \pm 0.0398$}（3/3 种子为正，95\% CI \code{[+0.0431, +0.0855]}）。\code{d=1/32/96} 键多样性控制揭示了秩-1 正交投影与随机叠加的几何分岔，并证明 Gated Add 缺乏 Delta 纠错反而因激进衰减误伤无关记忆。
+\textbf{干扰压力下衰减与纠错缺一不可（第 6 节）。} 修正初版快衰减初始化导致的训练停滞后，零 \code{bind_init} 的 \code{recall_v2b} 上 GDN $-$ DeltaNet 配对压力 AUC 为 $+0.0644 \pm 0.0398$（95\% CI $[+0.0431, +0.0855]$）。Gated Add 因缺少定向改写靠激进衰减抹除了无关键（AUC 仅 0.1624）。固定 128 次写入的键多样性对照把秩-1 覆盖（$d=1$ 时 GDN/Delta 99.7\%）与超容量衰减优势（$d=96$ 时 GDN 为 Delta 的 2.5$\times$）拆开。
 
-\textbf{4. 125M E0–E3 系统效率与诚实数值边界（第 7 节）：} 在 \code{B=8, L=32K}，逻辑缓存 GDN 仅 37.3 MiB（比 Softmax 9.00 GiB 小 \key{247$\times$}）、H1 162.6 MiB（小 \key{56.7$\times$}）；E3 Prefill 延迟 H1（665 ms）$<$ GDN（870 ms）$<$ Softmax（1,177 ms）。Softmax 120/120 格 E0–E3 剖分揭示了 E0 \code{torch.cat} 拷贝伪象（E1 提速 4.12$\times$）、E2 布尔掩码 SDPA 回退代价与主机调度区 CUDA Graph 2.63$\times$ 增益；并诚实记录 12 层 BF16 递推 64 步累积舍入触发 §7.2 门控的数值现象。
+\textbf{125M 推理速度受缓存拷贝与掩码路径主导（第 7 节）。} 在 $B=8, L=32\text{K}$ 上，GDN 逻辑缓存仅 37.3 MiB（比 Softmax 9.00 GiB 小 247$\times$），H1 预填充最快（665 ms）。Softmax E0 解码慢（4,318 ms）的 76\% 来自 \code{torch.cat} 拷贝，预分配索引写（E1）降至 1,049 ms；静态布尔掩码（E2/E3）则会触发掩码 SDPA 回退。同时我们按门控如实记录了 12 层随机权重 BF16 递推 64 步相对全前缀分块的舍入漂移。
 
-\smallnote{计算量缩放边界：原论文单模型 $6NT = 7.8\times 10^{20}$ FLOPs；本项目 50M Full GDN 为 $1.20\times 10^{17}$ FLOPs，约原规模 \textbf{1/6,501（0.0154\%）}，且采用 \code{expand_k=expand_v=1.0}。缩放结果严格限定于本协议，不替代 1.3B 排名。}
+\smallnote{计算量边界：原论文 1.3B $\times$ 100B 代理训练量为 $7.8\times 10^{20}$ FLOPs；本项目 50M Full GDN 为 $1.20\times 10^{17}$ FLOPs，约原规模 1/6,501（0.0154\%），且设 \code{expand_k=expand_v=1.0}。所有结论限定于本缩放设置，不外推替代 1.3B 排名。}
 
 % ======================= PAGE 2: METHOD & CONTRACT =======================
 \pagehead{02}{算法复现与数值验收}{状态更新、扩展 WY 与架构配置}
 
 \sub{2.1 统一状态更新式与扩展 WY 块内三角求解}
-每层每头维护固定维度的矩阵状态 $S_t\in\mathbb{R}^{d_v\times d_k}$（50M/125M 取 $d_k=d_v=128$，合成任务取 $64$）。记 $c\in\{0,1\}$ 为 Delta 纠错开关、$\alpha_t\in(0,1]$ 为逐头衰减因子、$\beta_t\in(0,1)$ 为写入步长，遵循\key{先衰减、再按衰减后读出纠错、最后写后读}（arXiv:2412.06464v3 §3.1 Eq. 10）：
+每层每头维护状态矩阵 $S_t\in\mathbb{R}^{d_v\times d_k}$（50M/125M 取 128，合成任务取 64）。记 $c\in\{0,1\}$ 为 Delta 纠错开关、$\alpha_t\in(0,1]$ 为逐头衰减因子、$\beta_t\in(0,1)$ 为写入步长，遵循先衰减、再按衰减后读出纠错、最后写后读（原论文 §3.1 Eq. 10）：
 \begin{align*}
   U_t &= \alpha_t S_{t-1}, & r_t &= \beta_t (v_t - c\,U_t k_t), \\
   S_t &= U_t + r_t k_t^\top, & o_t &= S_t q_t.
 \end{align*}
-取 $c=1$ 且学习 $\alpha_t$ 即 Full GDN；$c=1,\alpha_t\equiv 1$ 为 DeltaNet；$c=0$ 且学习 $\alpha_t$ 为受控衰减对照 Gated Add（不等同完整 Mamba-2）；仅合成实验的 Add 取 $c=0,\alpha_t\equiv 1$。在块长 $C$、非零初态 $S_0$ 下，令 $g_i=\sum_{m=1}^i\log\alpha_m$、$p_i=\exp(g_i)$、$P=\mathrm{diag}(p)$、$B=\mathrm{diag}(\beta)$、下三角衰减阵 $D_{ij}=\exp(g_i-g_j)\mathbf{1}_{j\le i}$（上三角先置 $-\infty$ 再取 $\exp$），合并右端项的扩展 WY 单位下三角系统为：
+取 $c=1$ 学习 $\alpha_t$ 为 Full GDN；$c=1,\alpha_t\equiv 1$ 为 DeltaNet；$c=0$ 学习 $\alpha_t$ 为受控衰减对照 Gated Add（不等同完整 Mamba-2）；合成任务另设 Add（$c=0,\alpha_t\equiv 1$）。块长 $C$、初态 $S_0$ 下，令 $g_i=\sum_{m=1}^i\log\alpha_m$、$p_i=\exp(g_i)$、$P=\mathrm{diag}(p)$、$B=\mathrm{diag}(\beta)$、下三角衰减阵 $D_{ij}=\exp(g_i-g_j)\mathbf{1}_{j\le i}$（上三角先置 $-\infty$ 再取 $\exp$），合并右端项的扩展 WY 单位下三角系统为：
 \[
   \big[I + cB\,\mathrm{tril}_{-1}(D\odot KK^\top)\big]R = B(V - cPKS_0^\top),\qquad
   O = PQS_0^\top + (D\odot QK^\top)R,\qquad
   S_C = p_C S_0 + R^\top\mathrm{diag}(D_{C,:})K.
 \]
-我们独立实现了逐步递推、分块三角求解（\code{gdnlab/ops.py}）以及用于单步推理的融合 Triton 核（\code{gdnlab/decode.py}），并行训练与长前缀计算通过 \code{gdnlab/backend.py} 适配 \code{fla-core==0.6.2}。在 24 组 FP64 测试中（涵盖非零初态、不同 $d_k/d_v$、边界长度 $C\pm 1$ 与两步标量反例），自研分块与逐步递推的输出、末状态及全部梯度最大绝对误差均 $<10^{-14}$；在 A100-80GB 上，BF16 FLA、Triton 解码与逐步参考的前反向最大相对 $L_2$ 误差均 $\le 0.02$（10 层尾步 $<0.05$）。
+逐步递推、分块三角求解（\code{gdnlab/ops.py}）与单步推理 Triton 核（\code{gdnlab/decode.py}）均为独立实现；并行训练与长前缀计算通过 \code{gdnlab/backend.py} 调用 \code{fla-core==0.6.2}。在涵盖非零初态、异构 $d_k/d_v$、边界块长与两步标量反例的 24 组 FP64 测试中，分块与逐步递推的输出、末状态及梯度最大绝对误差均 $<10^{-14}$；A100 上 BF16 FLA、Triton 解码与逐步参考的前反向相对 $L_2$ 误差均 $\le 0.02$（10 层尾步 $<0.05$）。
 
-\sub{2.2 默认门参数化、配对初始化与精确参数核算}
-递推层在 pre-RMSNorm 后经无偏置 QKV 投影、通道独立宽 4 因果短卷积与 SiLU，Q/K 逐头 $L_2$ 归一化；默认采用论文 §3.4 Mamba-2 式衰减 $\log\alpha_t = -\exp(A_{\log})\,\mathrm{softplus}(W_a x_t + b_{\mathrm{dt}})$（$A_{\log}, b_{\mathrm{dt}}$ 为 FP32 且免 weight decay），输出经逐头 RMSNorm 后乘 $\mathrm{SiLU}(W_o x)$ 再投影。Hybrid H1 按 $[\text{GDN}\to\text{SWA}]$ 交替，训练长度 2048、滑窗 $W=1024$（保持原论文 4096/2048 的 2:1），SWA 实走 PyTorch 2.11 \code{varlen_attn}（5/5 层核验，以显式带状掩码为 oracle）。同种子配对模型按 \code{(seed, layer, param)} 派生独立 RNG 流，保证共享部件逐位同初始化。
+\sub{2.2 门参数化、配对初始化与参数核算}
+递推层在 pre-RMSNorm 后经无偏置 QKV 投影、通道独立宽 4 因果短卷积与 SiLU，Q/K 逐头 $L_2$ 归一化；衰减门采用原论文 §3.4 的 Mamba-2 参数化 $\log\alpha_t = -\exp(A_{\log})\,\mathrm{softplus}(W_a x_t + b_{\mathrm{dt}})$（$A_{\log}, b_{\mathrm{dt}}$ 为 FP32 且免 weight decay），输出经逐头 RMSNorm 后乘 $\mathrm{SiLU}(W_o x)$ 再投影。Hybrid H1 按 $[\text{GDN}\to\text{SWA}]$ 交替，训练长度 2048、滑窗 $W=1024$（保持原论文 4096/2048 的 2:1），SWA 实走 PyTorch 2.11 \code{varlen_attn}（5/5 层经显式带状掩码核验）。同种子配对模型按 \code{(seed, layer, param)} 派生独立随机流，确保同形共享部件初始权重逐位一致。
 
 \begin{tbl}{lrrrrrr}
 架构 / 单因素分支 & 50M 总参数 & 50M 非嵌入 & 相对 GDN & 125M 总参数 & 125M 非嵌入 & 相对 GDN \\\oline
@@ -102,98 +103,95 @@ w/o Short Conv (消融) & 49,930,360 & 33,546,360 & $-$0.12\% & — & — & — 
 w/o Output Gate (消融) & 47,370,360 & 30,986,360 & $-$5.24\% & — & — & — \\
 L1 Norm + SiLU (消融) & 49,991,800 & 33,607,800 & 0.00\% & — & — & — \\
 \end{tbl}
-\smallnote{五架构最大保守参数差异：50M 为 \textbf{0.0412\%}（20,600 / 49,971,200），125M 为 \textbf{0.1771\%}，均远低于 1\% 门槛。去输出门消融不回填 FFN，其 $-$5.24\% 容量混杂在消融分析中显式标注。}
+\smallnote{五架构最大保守参数差异：50M 为 0.0412\%，125M 为 0.1771\%，均低于 1\% 门槛。去输出门消融不回填 FFN，其 $-$5.24\% 容量混杂在第 4 节单列说明。}
 
 % ======================= PAGE 3: DATA & TRAINING =======================
-\pagehead{03}{数据构建、探针准入与主预训练}{FineWeb-Edu 50M 预训练与唯一主终点}
+\pagehead{03}{语料构建与主预训练}{FineWeb-Edu 50M 预训练与唯一主终点}
 
-\sub{3.1 双账号独立流式构建与逐位哈希核验}
-统一采用公开免鉴权分词器 \code{TinyLlama/TinyLlama_v1.1}（revision \code{ff3c701f}，Apache-2.0，32K SentencePiece BPE）。主语料取 \code{HuggingFaceFW/fineweb-edu} \code{sample/10BT} 前两片 Parquet（revision \code{87f09149}，ODC-By），按源序流式规范化、以 UTF-8 SHA-256 全局精确去重、先排除外评同 ID 文档，再按文档 ID 取模先分桶后打包（dev 5M / test 5M / train 400M+1，文档间仅插单个 \code{EOS=2}）。账号 A（\$0.0956）与账号 B（\$0.0915）各自在云端 CPU 容器独立构建后，全部训练/验证/测试分片、索引、规范 manifest 与五个外评集 SHA-256 \key{100\% 逐位一致}（单账号卷占仅 0.85 GiB）。外评固定视图核验结果：WikiText-2/103 各 62 篇且 \key{62/62 完全重合}；LAMBADA 5,153/5,153 覆盖率 \key{100.0\%}；PG-19 合格 95 本（$\ge 64$，PASS）；Qasper 合格 44 篇（$<64$，诚实记为 \code{passed=false}）。
+\sub{3.1 双份独立构建与外评视图核验}
+分词器固定为 \code{TinyLlama/TinyLlama_v1.1}（Apache-2.0，32K SentencePiece BPE）。主语料取 FineWeb-Edu（\code{sample/10BT} 前两片 Parquet，ODC-By），按源序流式规范化、以 UTF-8 SHA-256 全局精确去重、先排除外评同 ID 文档，再按文档 ID 取模先分桶后打包（dev 5M / test 5M / train 400M+1，文档间插单个 \code{EOS=2}）。两账号在云端 CPU 容器各自独立构建后，全部训练/验证/测试分片、索引与五个外评集的 SHA-256 逐位一致（单账号存储占用 0.85 GiB）。外评视图核验结果：WikiText-2 与 WikiText-103 去重后各 62 篇且 62/62 完全重合，不重复计分；LAMBADA 5,153/5,153 全覆盖；PG-19 合格 95 本（PASS）；Qasper 合格 44 篇（未达 $\ge 64$ 门槛，标为 \code{passed=false}）。
 
-\sub{3.2 61 步探针准入与 9 模型主训练}
-正式训练前在双账号独立执行了 P1/P2/P3 全部 61 步 GPU 探针（第 1 步冷启动、2–11 步预热、12–61 步稳态），全部满足无 OOM、显存 $\le 68$ GiB、抖动 $J\le 1.25$ 与硬吞吐门槛（GDN/Delta/Gated Add $\ge 117$K、H1 $\ge 148.2$K、Softmax $\ge 232.2$K tokens/s）。随后在完全冻结源码（\code{source_sha256=3f83b496...}）下完成 9 次 50M 全程训练（每模型 12,207 步 $\times$ 32,768 = 399,998,976 目标，九次合计 \key{3.60B tokens}；AdamW $\eta_*=0.0015$、100 步 warmup、余弦退火、梯度裁剪 1.0）。全部 109,863 次更新零 NaN/Inf，同种子数据流 \code{stream_digest} 逐位一致（3 次因宿主机休眠触发的原子断点续训均验证 16 位轨迹一致）。在打开测试集前，按协议 §5.1 正式封存 9 模型矩阵。
+\sub{3.2 探针准入与 9 模型主训练}
+正式训练前先在双账号跑完 P1/P2/P3 全部 61 步 GPU 探针，核验显存（$\le 68$ GiB）、稳态抖动（$J\le 1.25$）及吞吐门槛。随后在冻结代码下完成 9 次 50M 训练（每模型 12,207 步 $\times$ 32,768 = 399,998,976 目标，九次合计 3.60B tokens；AdamW $\eta_*=0.0015$、100 步 warmup、余弦退火、梯度裁剪 1.0）。全部 109,863 步零非有限值，同种子数据流摘要逐位一致，3 次宿主机休眠中断均通过原子断点无损续训。在打开任何测试指标前封存 9 模型矩阵。
 
 \begin{tbl}{llrrrrrrrr}
-架构 & 种子 & 吞吐(K/s) & Dev NLL & Test NLL & Test PPL & bpb & WT PPL & LAMBADA PPL & Greedy \\\oline
-Full GDN & 1101 & 166.9 & 3.1628 & 3.1423 & 23.16 & 1.0315 & 37.65 & 45.97 & 12.19\% \\
-Full GDN & 1202 & 167.2 & 3.1541 & 3.1332 & 22.95 & 1.0285 & 36.89 & 42.90 & 13.51\% \\
-Full GDN & 1303 & 167.4 & 3.1577 & 3.1357 & 23.01 & 1.0293 & 36.02 & 38.12 & 13.62\% \\\oline
-DeltaNet & 1101 & 156.9 & 3.2169 & 3.1974 & 24.47 & 1.0496 & 39.12 & 51.99 & 11.88\% \\
-DeltaNet & 1202 & 157.0 & 3.2237 & 3.2041 & 24.63 & 1.0518 & 40.70 & 55.70 & 11.12\% \\
-DeltaNet & 1303 & 157.1 & 3.2279 & 3.2068 & 24.70 & 1.0527 & 40.00 & 60.26 & 9.96\% \\\oline
-Gated Add & 1101 & 164.8 & 3.1693 & 3.1488 & 23.31 & 1.0336 & 38.14 & 46.48 & 12.34\% \\
-Softmax & 1101 & 290.9 & 3.2268 & 3.2059 & 24.68 & 1.0524 & 38.97 & 50.54 & 15.54\% \\
-Hybrid H1 & 1101 & 204.2 & 3.1604 & \textbf{3.1380} & \textbf{23.06} & \textbf{1.0301} & \textbf{36.85} & 43.16 & 15.49\% \\
+架构 & 种子 & 吞吐(K/s) & Dev NLL & Test NLL & Test PPL & Test bpb & WT PPL & LAMBADA PPL & Greedy \\\oline
+Full GDN & 1101 & 151.0 & 3.1628 & 3.1423 & 23.16 & 1.1221 & 37.65 & 46.02 & 12.19\% \\
+Full GDN & 1202 & 143.2 & 3.1541 & \textbf{3.1324} & \textbf{22.93} & \textbf{1.1186} & \textbf{36.03} & 42.73 & 13.51\% \\
+Full GDN & 1303 & 152.1 & 3.1577 & 3.1365 & 23.02 & 1.1200 & 36.88 & \textbf{38.03} & 13.62\% \\\oline
+DeltaNet & 1101 & 144.5 & 3.2169 & 3.1974 & 24.47 & 1.1418 & 39.08 & 51.98 & 11.88\% \\
+DeltaNet & 1202 & 143.4 & 3.2237 & 3.2033 & 24.61 & 1.1439 & 39.99 & 60.46 & 9.96\% \\
+DeltaNet & 1303 & 152.4 & 3.2279 & 3.2075 & 24.72 & 1.1454 & 40.74 & 55.81 & 11.12\% \\\oline
+Gated Add & 1101 & 143.4 & 3.1693 & 3.1488 & 23.31 & 1.1244 & 38.14 & 46.48 & 12.34\% \\
+Softmax & 1101 & 256.2 & 3.2268 & 3.2059 & 24.68 & 1.1448 & 38.97 & 50.52 & \textbf{15.54\%} \\
+Hybrid H1 & 1101 & 186.2 & 3.1604 & 3.1380 & 23.06 & 1.1206 & 36.85 & 43.19 & 15.49\% \\
 \end{tbl}
 
-\sub{3.3 唯一主终点统计推断与架构洞察}
-对 FineWeb-Edu 测试集 4,206 篇文档执行 10,000 次同步文档 ID 配对 bootstrap（PCG64 种子 7401）：
-\begin{itemize}
-  \item \textbf{GDN $-$ DeltaNet 三种子配对差：} $\Delta_{1101}=-0.055057$、$\Delta_{1202}=-0.070834$、$\Delta_{1303}=-0.071068$，均值 $\bar\Delta=-0.065653 \pm 0.009177$ nat/token，95\% CI \code{[-0.066393, -0.064954]}，严格满足 $3/3<0$ 且 $u < -0.005$，\key{稳定判定为 Tier I}。
-  \item \textbf{语言建模收益拆解（种子 1101 配对）：} Gated Add（3.1488）相对 DeltaNet（3.1974）已贡献 $-0.0486$ nat 的主要改进，而 Full GDN（3.1423）在 Gated Add 基础上进一步因 Delta 纠错降低 $-0.0065$ nat（95\% CI \code{[-0.0078, -0.0052]}）；Hybrid H1（3.1380）融合 GDN 与 1024 窗 SWA，以高出 GDN 22\% 的训练吞吐（204.2K vs 166.9K tok/s）取得了同种子最优 Test NLL，且在 LAMBADA 贪心准确率上（15.49\%）逼近全注意力 Softmax（15.54\%），同时 PPL（43.16）大幅优于 Softmax（50.54）。
-\end{itemize}
+\sub{3.3 唯一主终点统计推断与架构对比}
+对 FineWeb-Edu 测试集 4,206 篇文档做 10,000 次同步文档 ID 配对 bootstrap（PCG64 种子 7401），GDN $-$ DeltaNet 三对差值全部为负（$-0.055057$、$-0.070834$、$-0.071068$），均值 $\bar\Delta=-0.065653 \pm 0.009177$ nat/token，95\% CI 为 $[-0.066393, -0.064954]$，上界远低于预注册阈值 $-\epsilon=-0.005$，达到 Tier I。
+
+拆看种子 1101 的单因素贡献：仅给累加递推加上遗忘门（Gated Add 3.1488 vs DeltaNet 3.1974）就贡献了 $-0.0486$ nat 的主要改进；在此基础上加入 Delta 纠错（Full GDN 3.1423）继续降低 $-0.00645$ nat（95\% CI $[-0.00730, -0.00563]$）。Hybrid H1 结合 GDN 与 $W=1024$ 局部滑窗，以高于 GDN 23\% 的训练吞吐（186.2K vs 151.0K tok/s）在种子 1101 上反超 Full GDN $-0.00438$ nat，且在 LAMBADA 贪心准确率上（15.49\%）基本追平全注意力 Softmax（15.54\%），同时 PPL 低于后者 7.3 点。
 
 % ======================= PAGE 4: ABLATIONS & EXTERNAL =======================
-\pagehead{04}{组件归因与外评表现}{Table S.1 早期单因素消融与零样本外评}
+\pagehead{04}{组件消融与外评表现}{Table S.1 早期单因素消融与零样本外评}
 
 \image[0.98]{br_fig2_external_ablation}
 
 \sub{4.1 Table S.1 早期单因素消融（80M Tokens / 步 2,441）}
-以 Full GDN 1101 主训第 2,441 步为共同基线（截取 12,207 步主 LR 时间轴前 2,441 步，逐位一致的 \code{stream_digest} 与 LR 轨迹），在账号 A 完成三个单因素消融（总结算 \$1.58 $\le$ \$2.10）：
+三项消融以 Full GDN 1101 主训步 2,441 为共同基线，直接截取 12,207 步学习率时间轴的前 2,441 步，数据流摘要与每步学习率与主训逐位一致：
 
 \begin{tbl}{lrrrrrr}
-变体（步 2,441 / 80M tokens） & 参数差 & Dev NLL & $\Delta$NLL (nat) & Dev PPL & 梯度裁剪数 / 2,441 & 吞吐 (K/s) \\\oline
-Full GDN 1101（基线） & 0 & \textbf{3.6598} & 0.0000 & \textbf{38.86} & 35 (1.43\%) & 166.9 \\
-w/o Short Conv（去短卷积） & $-$0.12\% & 3.7462 & \textbf{+0.0864} & 42.36 & \textbf{76 (3.11\%)} & 180.5 \\
-w/o Output Gate（去输出门） & $-$5.24\%$^\dagger$ & 3.7375 & +0.0777 & 41.99 & 35 (1.43\%) & 179.9 \\
-L1 Norm + SiLU（替代 L2） & 0.00\% & 3.6654 & +0.0056 & 39.07 & 30 (1.23\%) & 169.8 \\
+变体（步 2,441 / 80M tokens） & 参数差 & Dev NLL & $\Delta$NLL (nat) & Dev PPL & 梯度裁剪数 / 2,441 & 稳态吞吐 (K/s) \\\oline
+Full GDN 1101（基线） & 0 & \textbf{3.6598} & 0.0000 & \textbf{38.86} & 35 (1.43\%) & 151.0 \\
+w/o Short Conv（去短卷积） & $-$0.12\% & 3.7462 & \textbf{+0.0864} & 42.36 & \textbf{76 (3.11\%)} & 210.6 \\
+w/o Output Gate（去输出门） & $-$5.24\%$^\dagger$ & 3.7375 & +0.0777 & 41.99 & 35 (1.43\%) & 157.0 \\
+L1 Norm + SiLU（替代 L2） & 0.00\% & 3.6654 & +0.0056 & 39.07 & 30 (1.23\%) & 154.4 \\
 \end{tbl}
-\smallnote{$^\dagger$ 去输出门移除了每层 $d^2$ 投影（共 2.62M 参数），其 $+0.0777$ nat 退化包含容量缩减与门控调制双重效应。}
+\smallnote{$^\dagger$ 去输出门移除了每层 $d^2$ 投影（共 2.62M 参数），其 $+0.0777$ nat 损失同时包含参数缩减与门控调制效应。}
 
-\textbf{机制解读：} 与原论文 Table S.1 在 400M/15B 上的定性方向一致，\key{短卷积对早期收敛与优化稳定性最为关键}：几乎不改变参数量（$-$0.12\%），却造成最大精度退化（$+0.0864$ nat）且使梯度裁剪率翻倍以上（$1.43\% \to 3.11\%$）。这亦与第 6 节标准 Softmax（无短卷积）在 3 层合成检索课程上的训练困难形成跨实验互证。Q/K 采用 $L_1$ 替代 $L_2$ 仅带来极轻微损失（$+0.0056$ nat），说明只要对键向量施加有界范数约束保证 $\beta\|k\|^2$ 写入稳定，具体范数形态在早期影响温和。
+与原论文 Table S.1 的方向一致，短卷积对早期拟合和优化稳定性作用最大：参数仅少 0.12\%，NLL 却退化 $+0.0864$ nat，梯度裁剪率从 1.43\% 翻倍至 3.11\%。去掉短卷积后吞吐升至 210.6K tok/s，说明宽 4 逐通道卷积在 50M 规模下仍占可观的访存与调度开销。将 Q/K 归一化由 $L_2$ 改为 $L_1$ 仅损失 $+0.0056$ nat，且裁剪数略降至 30 次，表明早期稳定性关键在于约束键向量范数上界，而非特定的 $L_2$ 几何。
 
-\sub{4.2 零样本外评（WikiText-2/103 与 LAMBADA）}
-在 WikiText-2/103 上，Full GDN（36.02–37.65）3/3 种子全部优于 DeltaNet（39.12–40.70）及 Softmax（38.97），Hybrid H1（36.85）与之持平。在 LAMBADA（5,153/5,153 完整覆盖）上，GDN 在目标词 PPL（38.12–45.97 vs 51.99–60.26）与逐 token 贪心整词完全匹配率（12.19–13.62\% vs 9.96–11.88\%）两个指标上均 3/3 种子胜出 DeltaNet；而具备局部/全局显式注意力的 Hybrid H1（15.49\%）与 Softmax（15.54\%）在末词精确拷贝上领先纯递推架构约 2 个百分点，预示了下一节检索任务中的架构分工。
+\sub{4.2 零样本外评（WikiText 与 LAMBADA）}
+WikiText 与 LAMBADA 的逐种子结果已列于第 3 节主表和图 2(b)(c)。GDN 在两项外评的 PPL 上 3/3 种子全部领先 DeltaNet，LAMBADA 贪心匹配率高出约 2.1 个百分点；但在末词精确拷贝上，具备显式注意力机制的 Hybrid H1 与 Softmax 仍高于纯递推架构约 2 个百分点，这一差异在下一节的 passkey 检索中表现得更直接。
 
 % ======================= PAGE 5–6: LONG CONTEXT & RETRIEVAL =======================
-\pagehead{05}{长上下文外推与检索探针}{2K$\to$8K 长文档外推与 1K–8K 检索三重分离}
+\pagehead{05}{长上下文外推与检索}{2K$\to$8K 长文档外推与 1K–8K 检索分析}
 
 \sub{5.1 PG-19 与 Qasper 长文档外推（协议 A 同目标 / 协议 B 位置分箱）}
-不续训、不重调 RoPE 基频、不放宽 H1 窗口（始终 $W=1024$），在 PG-19（95 本，PASS）与 Qasper（44 篇，\code{passed=false}）上同时执行协议 A（相同末 512 token 目标，左文 2K/4K/8K）与协议 B（0–8K 连续前向四分箱）：
+不续训、不缩放 RoPE 基频、不放宽 H1 窗口（保持 $W=1024$），分别在 PG-19（95 本，PASS）与 Qasper（44 篇，\code{passed=false}）上评测协议 A（固定末 512 token 目标，比较 2K/4K/8K 左文）和协议 B（0–8K 连续前向四分箱）：
 
 \image[0.95]{br_fig3_long_context}
 
 \begin{tbl}{lrrrrrr}
-架构（均值 / 种子 1101） & PG-19 2K & PG-19 $\Delta_{4\text{K}-2\text{K}}$ & PG-19 $\Delta_{8\text{K}-2\text{K}}$ & Qasper* 2K & Qasper* $\Delta_{4\text{K}-2\text{K}}$ & Qasper* $\Delta_{8\text{K}-2\text{K}}$ \\\oline
-Full GDN (3 seeds) & 3.8548 & +0.0001 & +0.0012 & 3.6095 & $-$0.0048 & \textbf{$-$0.0044} \\
-Hybrid H1 (1101) & 3.8757 & $-$0.0001 & \textbf{+0.0003} & 3.5621 & +0.0001 & +0.0001 \\
-Gated Add (1101) & 3.9130 & $-$0.0000 & +0.0006 & 3.6258 & $-$0.0033 & $-$0.0031 \\
-DeltaNet (3 seeds) & 3.9438 & +0.0119 & +0.0352 & 3.6619 & $-$0.0022 & +0.0145 \\
-Softmax (1101) & 3.9410 & \textcolor{rust}{+1.7782} & \textcolor{rust}{+2.0532} & 3.6691 & \textcolor{rust}{+2.1636} & \textcolor{rust}{+2.5677} \\
+架构（3 种子均值 / 1101） & PG-19 2K & PG-19 $\Delta_{4\text{K}-2\text{K}}$ & PG-19 $\Delta_{8\text{K}-2\text{K}}$ & Qasper* 2K & Qasper* $\Delta_{4\text{K}-2\text{K}}$ & Qasper* $\Delta_{8\text{K}-2\text{K}}$ \\\oline
+Full GDN (3 seeds) & 3.9958 & $-$0.0002 & +0.0012 & 3.5879 & $-$0.0086 & \textbf{$-$0.0075} \\
+Hybrid H1 (1101) & 3.9946 & $-$0.0001 & \textbf{+0.0003} & 3.5520 & +0.0002 & +0.0001 \\
+Gated Add (1101) & 4.1717 & +0.0001 & +0.0004 & 3.6341 & $-$0.0049 & $-$0.0048 \\
+DeltaNet (3 seeds) & 4.0668 & +0.0119 & +0.0347 & 3.6498 & $-$0.0030 & +0.0153 \\
+Softmax (1101) & 3.9745 & \textcolor{rust}{+1.7798} & \textcolor{rust}{+2.0529} & 3.5598 & \textcolor{rust}{+2.1620} & \textcolor{rust}{+2.5694} \\
 \end{tbl}
 
-未缩放 RoPE 的 Softmax 在 4K 即崩溃（PG-19 $+1.78$、Qasper $+2.16$），协议 B 中 4–8K 分箱 NLL 飙升至 5.6–6.1。DeltaNet 因无遗忘门在 8K 长文上出现状态饱和漂移（PG-19 $+0.035$、Qasper $+0.015$）；而 \key{Full GDN 与 Hybrid H1 跨 4$\times$ 长度稳定外推}，GDN 在 Qasper 4K/8K 甚至利用更长上下文将 NLL 降低了 $-0.0044$ nat。
+未缩放 RoPE 的 Softmax 在 4K 即崩溃（协议 B 中 4–8K 位置分箱 NLL 升至 5.6–6.1）。DeltaNet 因缺少衰减门，在 8K 连续文本上出现状态饱和漂移（PG-19 $+0.0347$、Qasper $+0.0153$）。带衰减门的 Full GDN、Gated Add 与 Hybrid H1 跨 4$\times$ 长度均保持平稳，GDN 在 Qasper 4K/8K 上利用更长前文将 NLL 降低了 $-0.0086$ / $-0.0075$ nat。
 
 \clearpage
 \sub{5.2 S-NIAH-1 贪心生成与 16 候选条件似然（1K / 2K / 4K / 8K）}
-1K/2K 评测中 Hybrid H1（89.8\%/46.9\%）与 Softmax（69.5\%/44.5\%）均满足 $\ge 10\%$ 门槛，按 §5.3 触发 4K/8K 扩展（固定配方 \code{suite_sha256=0ac13e57...}，含 \code{no_needle} 与 \code{keyed_permuted} 双负对照）：
+1K/2K 评测中 Hybrid H1（89.8\%/46.9\%）与 Softmax（69.5\%/44.5\%）均超过 10\% 门槛，按协议扩展至 4K 与 8K，并附带移除 needle（\code{no_needle}）与键值置换（\code{keyed_permuted}）两项负对照：
 
 \image[0.98]{br_fig4_retrieval_1k8k}
 
-图 4 清晰呈现出五架构间的\key{三重机制分离}：
-\begin{enumerate}
-  \item \textbf{记忆与解码分离（Full GDN \& DeltaNet）：} 两者在 1K、2K、4K 乃至 \key{8K（4$\times$ 训练长度，10\% 深度距末尾超 7,300 token）} 上，16 候选条件似然全部保持 \key{100.0\%（128/128）}，GDN 8K 平均 margin $+8.94$、DeltaNet $+11.00$；移除 needle 后跌回机会值（7.0–10.9\%），键值置换（\code{keyed_permuted}）跟随率 \key{100.0\%}，彻底排除了频率或位置捷径。然而其自由贪心生成均为 0.0\%——逐 token 检查证实它们在高度重复背景（\code{The grass is green. The sky is blue.}）末尾倾向续写高频背景词（\code{green./blue./the pass key.}），说明 50M 纯递推模型\textbf{已在状态矩阵中无损存下 6 位 passkey，仅在开放生成时受重复背景先验压制}。
-  \item \textbf{Delta 纠错的决定性作用（Gated Add）：} 去掉 Delta 纠错后，尽管 Gated Add 的 FineWeb-Edu LM NLL（3.1488）紧贴 GDN（3.1423），其 16 候选检索却随长度单调崩塌（$68.0\% \to 41.4\% \to 21.1\% \to 14.8\%$），8K 时仅 90\% 近端保留 31.3\%。这表明\key{衰减门主导语言建模困惑度，而 Delta 纠错主导长距离精确关联检索}。
-  \item \textbf{滑窗边界 vs 全局 RoPE 崩塌（Hybrid H1 vs Softmax）：} Softmax 在 1K/2K 获 100\% 条件似然与 69.5\%/44.5\% 贪心，但跨过 2048 后未缩放 RoPE 使连 90\% 近端也崩溃至 3.1\%（总 2.3\%）；Hybrid H1 虽在窗外（距尾 $>1024$）退回机会值，却在 4K/8K 的 90\% 近端（距尾 $\approx 400/800 < W$）依然保持 \key{100.0\% 条件似然与 100.0\% / 81.3\% 贪心拷贝}，体现出 SWA 负责近端精确拷贝、GDN 负责长程上下文平滑的分工。
-\end{enumerate}
+图 4 给出三个互不重叠的机制现象。第一，Full GDN 与 DeltaNet 出现\key{记忆与解码分离}：两者在 1K、2K、4K、8K（含 8K 10\% 深度，距结尾超 7,300 token）上的 16 候选条件似然均为 100.0\%（128/128），GDN 在 8K 的平均对数似然 margin 为 $+8.94$、DeltaNet 为 $+11.00$；移除 needle 后两者跌回机会值（7.0\%–10.9\%），置换键值后跟随率均为 100.0\%，排除了先验或位置捷径。但两者的自由贪心生成均为 0.0\%——逐 token 检查显示，模型在高度重复的背景句（\code{The grass is green. The sky is blue.}）之后倾向续写高频背景词（\code{green./blue.}），说明 6 位 passkey 已保存在状态矩阵中，仅在开放解码时被背景语言先验压制。
+
+第二，Gated Add 在 FineWeb-Edu 语言建模上紧贴 Full GDN（差 0.0065 nat），但 16 候选检索随长度单调退化（$68.0\% \to 41.4\% \to 21.1\% \to 14.8\%$），8K 仅 90\% 近端保留 31.3\%。结合第 3 节可知，遗忘门贡献了语言建模困惑度的主要改善，而长距离精确关联检索依赖 Delta 纠错。
+
+第三，Softmax 与 Hybrid H1 在超出训练长度后走向分岔：Softmax 在 1K/2K 取得 100\% 条件似然与 69.5\%/44.5\% 贪心命中，但 4K/8K 上未缩放 RoPE 使连 90\% 近端也跌至 3.1\%（总 2.3\%）；Hybrid H1 虽在窗口外（距尾 $>1024$）退回机会值，却在 4K/8K 的 90\% 近端（距尾约 400/800 token）保持 100\% 条件似然与 100\%/81.3\% 贪心命中，说明 H1 形成了 SWA 管近端拷贝、GDN 管长程上下文的分工。
 
 % ======================= PAGE 7: SYNTHETIC MEMORY =======================
-\pagehead{06}{无先验合成记忆机制实验}{从收敛诊断到干扰压力曲线与键多样性几何}
+\pagehead{06}{无先验合成记忆实验}{收敛诊断、干扰压力曲线与键多样性几何}
 
-\sub{6.1 初版 \code{br-recall-v2-4101} 诊断发现与 \code{recall_v2b} 协议修订}
-本实验独立于 LM，采用 3 层 2.6M 小模型、512 词表、全词表 argmax、彻底移除历史 \code{bind_init}，并在 RESET 行严格按四格（单次/重复写入 $\times$ RESET 后未重写/重写）各 25\% 分层。初版种子 4101 试跑（\code{br-recall-v2-4101}，\$1.04）经数据常态审计发现严重未收敛（梯度裁剪 94–99\%，\code{L=2048} 上 GDN 仅 0.000、Gated Add 0.008、Delta 0.266）。定位三项根因：（1）LM 默认 Mamba-2 快衰减初始化 $\alpha\approx 0.83$/token，在延迟 50 步稀疏召回上 $0.83^{50}\approx 10^{-4}$ 截断梯度；（2）\code{L=64} 阶段仅 64 步而 warmup 需 100 步，尚未学会基础读写即在第 161 步切入 50\% RESET 与稀疏单问；（3）无偏置输出门初期 $\mathrm{SiLU}(W_o x)\approx 0.01$。
+\sub{6.1 初版未收敛诊断与 \code{recall_v2b} 修订}
+合成任务独立于 LM，使用 3 层 2.6M 模型、512 词表与完整词表 argmax，彻底去掉历史 \code{bind_init}，RESET 行严格按四格（单次/重复写入 $\times$ RESET 后未重写/重写）各 25\% 分层。初版种子 4101 试跑在 3,072 步后未收敛（梯度裁剪 94\%–99\%，\code{L=2048} 上 GDN 为 0.000、Gated Add 0.008、Delta 0.266）。排查出三项原因：（1）LM 默认 Mamba-2 快衰减初始化（$\alpha\approx 0.83$/token）在 50 步延迟召回上使 $0.83^{50}\approx 10^{-4}$，截断早期梯度；（2）\code{L=64} 仅持续 64 步而 warmup 占 100 步，模型尚未学会基础读写就在步 161 切入 50\% RESET 与稀疏单问；（3）无偏置输出门初期 $\mathrm{SiLU}(W_o x)\approx 0.01$。
 
-我们诚实保留 \code{br-recall-v2-4101} 作为受控诊断记录，经审定启用修订版 \code{recall_v2b}：\textbf{继续零 \code{bind_init}、100\% 标准 Softmax、严格四格 25/25/25/25 平衡与总步数 3,072 不变}，仅调整 warmup=64 与前段课程节奏、采用长程 Mamba-2 衰减初始化（$a\in[0.5,2.0], \Delta\in[10^{-4},10^{-2}] \Rightarrow \alpha\approx 0.995$）并恢复输出门偏置 $b_o=1$。三套独立种子（\code{4101/4202/4303}）共 15 模型全部一次性收敛，四递推架构呈现教科书级 $2\times 2$ 分离。
+我们保留初版失败记录（\code{results/br/recall_v2_diagnostic.csv}），修订出 \code{recall_v2b}：保持零 \code{bind_init}、标准 Softmax、四格 25\% 平衡与总步数 3,072 不变，仅调整 warmup=64 与前段课程节奏、改用长程衰减初始化（$a\in[0.5,2.0], \Delta\in[10^{-4},10^{-2}] \Rightarrow \alpha\approx 0.995$）并恢复输出门偏置 $b_o=1$。三套新种子（4101/4202/4303）共 15 个模型一次性收敛。
 
 \image[0.84]{br_fig5_recall_v2b_mechanisms}
 
@@ -206,18 +204,19 @@ Gated Add & 98.3/89.1/98.5 & 91.0/90.8/96.2 & 0.1624$\pm$0.0238 & 0.3794 & 0.0/2
 Std Softmax & 4.0/7.6/49.7 & 5.2/4.7/20.4 & 0.0000$\pm$0.0000 & 0.0000 & 0.0/0.9\% & 0.0/0.0/0.0 \\
 \end{tbl}
 
-\sub{6.2 干扰压力曲线、键多样性几何与诚实负结果}
-\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
-  \item \textbf{预注册主对比（GDN $-$ DeltaNet，10,000 次配对 bootstrap，seed 7404）：} 在 512 对冻结干扰样本（$m\in\{0,32,128,384\}$，固定 32 干扰键、总长 2048）上，GDN $-$ DeltaNet 归一化梯形 AUC 差为 \key{$+0.0644 \pm 0.0398$}，三套种子全部严格为正（\code{[+0.1081, +0.0550, +0.0301]}），95\% CI \key{\code{[+0.0431, +0.0855]}}。差距集中出现在高压力区（$m=128$ 领先 $+7.6$pp，$m=384$ 领先 $+8.3$pp，$B$ 保留率 51.9\% vs 42.9\%）。
-  \item \textbf{缺一不可的交互机制：} Gated Add 在无干扰 RESET 上高达 98.5\%，但在压力曲线上 AUC 仅 0.1624（四递推中最低）——因缺少 Delta 定向改写，模型被迫用激进全局衰减冲刷旧值，在干扰写入下连未触及的键 $B$ 一并抹除（$B$ 保留率从 100\% 骤降至 2.0\%）。相反，Full GDN 结合了选择性衰减与定向纠错，既在 \code{L=4096} OOD 保持 99.8\% 四格 RESET，又在高压写入下最大化保留无关记忆。
-  \item \textbf{键多样性几何分岔（固定 $m=128$ 写入，$d=1/32/96$ 键）：} 写同一干扰键 128 次（$d=1$）时，Delta 与 GDN 通过秩-1 幂等投影原地覆盖，仅占 1 个子空间维度，联合准确率高达 \key{99.6–99.7\%}，而 Add/Gated Add 因同向叠加 128 次淹没状态崩至 12.2–12.5\%。当干扰键扩至 $d=96$（总键数 128 超过 $d_h=64$ 维度上限），96 个独立秩-1 投影跨满子空间导致 Delta 骤降至 6.8\%，而 \key{GDN 仍保持 17.1\%（Delta 的 2.5$\times$）}；Add 反而因各向同性随机投影噪声分散升至 48.1\%。
-  \item \textbf{Standard Softmax 诚实负结果：} 按 §6.1 彻底去除短卷积与 \code{bind_init} 后，3 层标准 RoPE Transformer 在相同 3,072 步课程下 3/3 种子均未能形成两层 induction circuit（仅学会在 RESET 出现时猜 \code{UNKNOWN}），与 Table S.1 中短卷积对早期学习的关键作用相互呼应，按协议原样报告、不作针对性调参。
-\end{itemize}
+\sub{6.2 干扰压力、键多样性几何与标准 Softmax 负结果}
+在 512 对冻结干扰样本（$m\in\{0,32,128,384\}$、32 干扰键、总长 2048）上执行 10,000 次配对 bootstrap（seed 7404），GDN $-$ DeltaNet 归一化梯形 AUC 差为 $+0.0644 \pm 0.0398$，三套种子全部为正（$+0.1081$、$+0.0550$、$+0.0301$），95\% CI 为 $[+0.0431, +0.0855]$。两者的差距集中在高压区（$m=128$ 领先 7.6 个百分点，$m=384$ 领先 8.3 个百分点，$B$ 保留率 51.9\% vs 42.9\%）。
+
+对比四组递推规则可见衰减与纠错的交互关系：Gated Add 在无干扰 RESET 上达到 98.5\%，但压力 AUC 反而最低（0.1624，低于纯 Add 的 0.3411），因为缺少 Delta 定向改写迫使其用强标量衰减冲刷旧值，遇到后续干扰写入时连未触及的键 $B$ 一并衰减（$B$ 保留率从 100\% 跌至 2.0\%）。Full GDN 同时具备定向覆写与选择性遗忘，在 \code{L=4096} OOD 保持 99.8\% 四格 RESET，并在高压干扰下保留最多无关记忆。
+
+固定 128 次写入的键多样性控制拆开了写入次数与键种类的影响。写同一干扰键 128 次（$d=1$）时，Delta 与 GDN 的秩-1 投影 $(I-\beta kk^\top)$ 只占用一个子空间方向，联合准确率达 99.6\%–99.7\%，而累加型 Add/Gated Add 因同向叠加 128 次崩至 12.2\%–12.5\%。当干扰键增至 $d=96$（总键数 128 超过 $d_h=64$ 维度上限），96 个不同方向的投影逐步侵蚀早期记忆，Delta 降至 6.8\%，GDN 仍保持 17.1\%（2.5$\times$）；Add 则因写入分散到 96 个近似随机方向，噪声方差缩小而反升至 48.1\%。
+
+去掉短卷积与 \code{bind_init} 的 3 层标准 Softmax 在 3/3 种子上均未在 3,072 步内学会两层 induction circuit（仅在 RESET 出现时预测 \code{UNKNOWN}），与 Table S.1 中短卷积对早期收敛的作用一致，按协议原样报告、不另行调参。
 
 % ======================= PAGE 8–9: SYSTEM EFFICIENCY =======================
-\pagehead{07}{125M 系统效率画像}{E0–E3 缓存、调度瓶颈与诚实数值门控}
+\pagehead{07}{125M 系统效率画像}{E0–E3 缓存、调度瓶颈与数值门控发现}
 
-在同卡 A100-SXM4-80GB、相同 125M 配置（12 层、$d=768$、6 头、$d_h=128$，权重种子 8101、输入种子 8102，BF16 autocast、FP32 递推状态、TF32 关闭）下，对 Softmax、Full GDN、Hybrid H1（$W=1024$）在 $B\in\{1,8\}\times L\in\{2\text{K},4\text{K},8\text{K},16\text{K},32\text{K}\}$ 开展四档系统剖分（E0 当前 eager 基线、E1 预分配索引 KV / 有界环形 SWA / 原地 Triton 递推、E2 固定地址静态缓冲与设备侧游标、E3 CUDA Graph 捕获重放），每次计时前在计时外恢复只读前缀快照并核验摘要与起止游标。
+在同卡 A100-SXM4-80GB、125M 配置（12 层、$d=768$、6 头、$d_h=128$，权重种子 8101、输入种子 8102，BF16 autocast、FP32 递推状态、TF32 关闭）下，对 Softmax、Full GDN、Hybrid H1（$W=1024$）在 $B\in\{1,8\}\times L\in\{2\text{K},4\text{K},8\text{K},16\text{K},32\text{K}\}$ 上做四档剖分：E0 当前 eager 基线、E1 预分配索引 KV / 环形 SWA / 原地 Triton 递推、E2 固定地址静态缓冲与设备游标、E3 CUDA Graph 捕获重放。每次计时前在计时外恢复只读前缀快照并核对摘要与游标。
 
 \image[0.98]{br_fig6_sys125m_scaling}
 
@@ -226,59 +225,57 @@ Std Softmax & 4.0/7.6/49.7 & 5.2/4.7/20.4 & 0.0000$\pm$0.0000 & 0.0000 & 0.0/0.9
 \begin{tbl}{llrrrrr}
 架构与档位 & 形状 & 逻辑缓存 & Prefill (ms) & 单步 (ms) & 128步 (ms) & 相对 E0 \\\oline
 Softmax E0 (cat KV) & B=1, L=2K & 72.0 MiB & 7.9 & 7.26 & 946.7 & 1.00$\times$ \\
-Softmax E1 (预分配索引) & B=1, L=2K & 72.0 MiB & 7.9 & 5.46 & 653.5 & 1.45$\times$ \\
-Softmax E2 (静态缓冲) & B=1, L=2K & 72.0 MiB & 7.9 & 4.58 & 505.0 & 1.87$\times$ \\
+Softmax E1 (预分配索引) & B=1, L=2K & 72.0 MiB & 7.7 & 5.46 & 653.5 & 1.45$\times$ \\
+Softmax E2 (静态缓冲) & B=1, L=2K & 72.0 MiB & 7.7 & 4.58 & 505.0 & 1.87$\times$ \\
 \textbf{Softmax E3 (CUDA Graph)} & B=1, L=2K & 72.0 MiB & \textbf{6.5} & \textbf{3.25} & \textbf{360.0} & \textbf{2.63$\times$} \\\oline
 Softmax E0 (cat KV) & B=8, L=32K & 9,216 MiB & 1,178.7 & 34.48 & 4,318.0 & 1.00$\times$ \\
-\textbf{Softmax E1 (预分配索引)} & B=8, L=32K & 9,216 MiB & 1,178.0 & \textbf{8.57} & \textbf{1,048.8} & \textbf{4.12$\times$} \\
-Softmax E2 (布尔掩码) & B=8, L=32K & 9,216 MiB & 1,178.0 & 23.61 & 2,981.6 & 1.45$\times$ \\
+\textbf{Softmax E1 (预分配索引)} & B=8, L=32K & 9,216 MiB & 1,178.3 & \textbf{8.57} & \textbf{1,048.8} & \textbf{4.12$\times$} \\
+Softmax E2 (布尔掩码) & B=8, L=32K & 9,216 MiB & 1,176.5 & 23.61 & 2,981.6 & 1.45$\times$ \\
 Softmax E3 (掩码 Graph) & B=8, L=32K & 9,216 MiB & 1,176.8 & 22.94 & 2,901.5 & 1.49$\times$ \\\oline
 \textbf{Full GDN E3 / P3-B E0} & B=8, L=32K & \textbf{37.3 MiB (247$\times$)} & \textbf{870.0} (1.35$\times$) & 6.59$^\ddagger$ & \textbf{844.0}$^\ddagger$ & — \\
 \textbf{Hybrid H1 E3 / P3-B E0} & B=8, L=32K & \textbf{162.6 MiB (56.7$\times$)} & \textbf{665.0} (1.77$\times$) & 6.78$^\ddagger$ & \textbf{868.0}$^\ddagger$ & — \\
 \end{tbl}
-\smallnote{$^\ddagger$ 标出项来自同配置 A100-80GB 探针 \code{br-p3-b-r2} 的 E0 端到端实测；\code{br-sys-125m} 中 Softmax 全 120/120 格与 GDN/H1 全 80/80 Prefill 格（含 E3 CUDA Graph）均 100\% 通过校验。}
+\smallnote{$^\ddagger$ 标出项取自同配置 A100-80GB 探针 P3-B 的 E0 实测；主系统实验中 Softmax 全部 120/120 格与 GDN/H1 全部 80/80 Prefill 格（含 E3 CUDA Graph）均通过数值校验。}
 
-\sub{7.1 系统瓶颈分解与 §7.2 数值门控发现}
-\begin{enumerate}
-  \item \textbf{显存墙与 Prefill 二次交叉：} \code{B=8, L=32K} 下 Softmax 逻辑 KV 高达 \textbf{9.00 GiB}，而 H1（162.6 MiB，\key{56.7$\times$}）与 GDN（37.3 MiB，\key{247$\times$}）均为 $O(1)$ 常数缓存。Prefill 上，Softmax 的 $O(L^2)$ 计算在 8K–16K 间反超递推层，至 32K 时 \key{Hybrid H1（665 ms）与 GDN（870 ms）分别快于 Softmax（1,177 ms）1.77$\times$ 与 1.35$\times$}。
-  \item \textbf{E0 拷贝伪象 vs 静态掩码代价 vs CUDA Graph 收益：} 对比 \code{B=8, L=32K} 的 Softmax E0（4,318 ms）与 E1（1,049 ms），高达 \textbf{76\% 的 E0 耗时来自每步 \code{torch.cat} 拷贝}——去掉拷贝后，Softmax E1 与 GDN E0（844 ms）的解码差距从 5.1$\times$ 收缩至真实的 \textbf{1.24$\times$}，直接验证了协议 §7.2“不可将 E0 拼接代价当成注意力下界”的论断。同时，E2 为固定形状引入静态布尔 \code{attn_mask} 后迫使 PyTorch SDPA 从 FlashAttention 回退至掩码路径（2,982 ms），说明生产级 CUDA Graph 需配合 paged/varlen 专用内核而非稠密布尔掩码。相反，在主机调度主导区（\code{B=1, L=2K}），E3 CUDA Graph 将 Softmax 128 步解码提速 \key{2.63$\times$}，并将 GDN / H1 Prefill 分别提速 \key{1.78$\times$ / 1.73$\times$}。
-  \item \textbf{诚实数值发现（12 层 BF16 64 步块/递推累积漂移）：} 在 \code{br-sys-125m} 与诊断复核 \code{br-sys-125m-dec} 中，GDN 的 E1/E2 原地 Triton 解码与 E0 \textbf{逐位相等（误差 0.000000）}，且 FP32 CPU 上 E0/E1/E2 与全前缀重算误差均 $<10^{-5}$；但在 12 层随机权重 BF16 网络上，连续 64 步递推解码与一次性 2,112-token FLA 分块 prefill 对比会累积 \code{rel=0.087-0.101}（H1 第 10 层状态 \code{rel=0.056}），连未经修改的 E0 本身也超过 §7.2 的 0.05 门槛。我们严格遵守“错误格不计加速”原则，将此 160 格标为门控拦截并原样公开，不事后放宽阈值或虚报未过检的加速比。
-\end{enumerate}
+\sub{7.1 瓶颈分解与数值门控发现}
+显存和 prefill 体现出算法复杂度差异：$B=8, L=32\text{K}$ 下 Softmax 逻辑 KV 占 9.00 GiB，而 H1（162.6 MiB）和 GDN（37.3 MiB）维持 $O(1)$ 常数缓存。Prefill 延迟上，Softmax 的 $O(L^2)$ 项在 8K–16K 间反超递推层，到 32K 时 H1 与 GDN 分别快于 Softmax 1.77$\times$ 与 1.35$\times$。
 
-% ======================= FINAL PAGE: REPRODUCIBILITY & BUDGET =======================
-\pagehead{08}{预算审计、局限性与一键复现}{双账号透明核算与研究边界总结}
+解码延迟则高度依赖实现方式。$B=8, L=32\text{K}$ 上，Softmax E0 耗时 4,318 ms，改用预分配索引写（E1）后骤降至 1,049 ms（4.12$\times$ 加速），说明 E0 中 76\% 的时间消耗在每步 \code{torch.cat} 拷贝上。去掉这份拷贝伪象后，Softmax E1 与 GDN E0（844 ms）的解码差距从 5.1$\times$ 收窄至 1.24$\times$。另一方面，E2 为维持静态张量形状向 PyTorch SDPA 传入布尔 \code{attn_mask}，导致内核回退至掩码路径（2,982 ms）；说明生产级 CUDA Graph 需配合 paged/varlen 专用注意力核，而非稠密布尔掩码。在主机调度主导的短序列区（$B=1, L=2\text{K}$），E3 CUDA Graph 发挥预期效果，将 Softmax 128 步解码提速 2.63$\times$，并将 GDN 与 H1 的 prefill 分别提速 1.78$\times$ 与 1.73$\times$。
 
-\sub{8.1 双账号预算决算与零泄露规范}
-全部云端计算在匿名双账号（A / B，各自独立 \$30.00 额度）下通过 \code{artifacts/ops/control.py} 强制串行预留、平台硬超时与实账对账完成，所有运行结束后双账号均确认 \code{active_containers=0} 与 \code{billed=0.00}：
+对于 GDN 与 H1 的解码档位，我们按协议执行了 64 步全前缀重算校验。实测中 GDN 的 E1/E2 原地 Triton 解码与 E0 逐位一致（相对误差 0.000000），FP32 CPU 上三档与全前缀重算误差均 $<10^{-5}$；但在 12 层随机权重 BF16 网络上，连续 64 步递推解码与一次性 2,112-token FLA 分块 prefill 对比会累积 0.087–0.101 的相对误差（H1 第 10 层状态 0.056），未经修改的 E0 本身也超过 0.05 门槛。按照“未过检格不计加速”的原则，这 160 格在数据表中标为门控拦截，不报告未通过校验的加速比。
+
+% ======================= FINAL SECTION: REPRODUCIBILITY & BUDGET =======================
+\inlinehead{08}{预算决算、研究边界与复现}{双账号核算、局限性与参考资料}
+
+\sub{8.1 双账号预算决算}
+全部云端作业通过匿名双账号（各 \$30.00 独立额度）串行预留、硬超时执行，结束后双账号均确认运行容器数为 0、超额账单为 \$0.00：
 
 \begin{tbl}{lrrrr}
 预算口径（美元） & 账号 A & 账号 B & 合计 & 占 \$60 比例 \\\oline
-实际 Modal 毛花费（结算值） & \$18.20 & \$19.50 & \textbf{\$37.70} & 62.8\% \\
+实际 Modal 毛花费（结算值） & \$18.09 & \$19.50 & \textbf{\$37.59} & 62.7\% \\
 含历史保守占位累计上限 & \$21.09 / \$23.75 & \$21.68 / \$23.95 & \$42.77 / \$47.70 & 71.3\% \\
-锁定安全余量（100\% 未触碰） & \$6.25 & \$6.05 & \textbf{\$12.30} & 20.5\% \\
+锁定安全余量（未触碰） & \$6.25 & \$6.05 & \textbf{\$12.30} & 20.5\% \\
 \end{tbl}
 
-\sub{8.2 诚实局限性与研究边界}
-\begin{enumerate}
-  \item \textbf{规模边界：} 50M $\times$ 400M 仅为原论文 1.3B $\times$ 100B 训练 FLOPs 的 1/6,501，且采用 \code{expand_k=expand_v=1.0}；主结论（Tier I）严格限定于本缩放协议，不外推替代 1.3B 完整常识榜排名。
-  \item \textbf{样本量与单种子边界：} Qasper 合格长文档仅 44 篇（未达 $\ge 64$ 门槛，标为 \code{passed=false}）；WikiText-2/103 测试集 62/62 重合；Gated Add、Softmax 与 Hybrid H1 为单种子（1101）描述性对照，不参与主终点推断；S-NIAH-1 贪心 0\% 反映小规模重复背景解码陷阱而非记忆缺失。
-  \item \textbf{历史归档隔离：} 项目前期 30M TinyStories、旧 \code{bind_init} 合成对照与 16 因子 patching 均保留在 \code{results/} 根目录与旧文档作为独立历史附录，未与 B-R 新数据或新种子混并。
+\sub{8.2 局限性与边界}
+\begin{enumerate}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+  \item \textbf{规模边界：} 50M $\times$ 400M 约为原论文 1.3B $\times$ 100B 训练量的 1/6,501，且设 \code{expand_k=expand_v=1.0}，Tier I 结论不外推替代 1.3B 完整常识评测排名。
+  \item \textbf{评测样本与单种子限制：} Qasper 合格文档仅 44 篇（标为 \code{passed=false}）；WikiText-2/103 测试集 62/62 重合；Gated Add、Softmax 与 Hybrid H1 为单种子（1101）对照；S-NIAH-1 贪心 0\% 反映小规模重复背景解码陷阱。
+  \item \textbf{历史归档隔离：} 项目前期 30M TinyStories、旧 \code{bind_init} 对照与 16 因子 patching 仅保留在 \code{results/} 根目录作为独立归档，不并入主实验数据。
 \end{enumerate}
 
-\sub{8.3 完整复现与检验命令}
-\begin{verbatim}
-# 1. 一键离线复算全部参数量、10,000 次 bootstrap 置信区间并重绘 7 张矢量图（<20s，无需 GPU）
-python -m scripts.replay_br --figures docs/figures
+\sub{8.3 离线复现命令}
+{\small\begin{verbatim}
+python -m scripts.replay_br --figures docs/figures                 # 复算指标、bootstrap 与 7 张图 (<20s)
+python -m unittest discover -s tests -v                            # 运行全部 170 项离线单元测试
+xelatex -interaction=nonstopmode -output-directory=docs docs/report.tex   # 编译两遍生成本 PDF
+\end{verbatim}}
 
-# 2. 运行全部 170 项离线单元测试（含 FP64 梯度、SWA、去重分片、oracle 回放与 Triton 解释器）
-python -m unittest discover -s tests -v
-
-# 3. 从仓库根目录重新编译本实验报告 PDF
-xelatex -interaction=nonstopmode -output-directory=docs docs/report.tex
-xelatex -interaction=nonstopmode -output-directory=docs docs/report.tex
-\end{verbatim}
-
-\vfill
-\boxnote{\key{致谢与数据归属：} 感谢 Yang 等（ICLR 2025）公开论文与 \code{fla-core} 算子生态。本研究所用外部语料与分词器均固定至公开免鉴权 Hugging Face revision：TinyLlama v1.1（Apache-2.0）、FineWeb-Edu（ODC-By）、WikiText（CC-BY-SA-3.0 / GFDL）、LAMBADA（MIT）、PG-19（Apache-2.0）与 Qasper（CC-BY-4.0）。}
+\sub{8.4 参考资料与许可证}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+  \item Songlin Yang, Jan Kautz, Ali Hatamizadeh. \textit{Gated Delta Networks: Improving Mamba2 with Delta Rule}. ICLR 2025. \href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}.
+  \item 内核与框架：\code{fla-core==0.6.2}（MIT）、PyTorch 2.11.0（BSD-3-Clause）、Triton 3.6.0（MIT）。
+  \item 数据与分词器（均固定公开免鉴权 Hugging Face revision）：TinyLlama v1.1（Apache-2.0）、FineWeb-Edu（ODC-By）、WikiText（CC-BY-SA-3.0 / GFDL）、LAMBADA（MIT）、PG-19（Apache-2.0）、Qasper（CC-BY-4.0）。
+\end{itemize}
 
 \end{document}
