@@ -1,0 +1,35 @@
+{
+  "run_id": "br-sys-125m",
+  "status": "partial",
+  "seconds": 2586.2315475180003,
+  "env": {
+    "python": "3.13.3",
+    "torch": "2.11.0+cu130",
+    "triton": "3.6.0",
+    "fla": "0.6.2",
+    "numpy": "2.4.4",
+    "cuda": "13.0",
+    "device": "NVIDIA A100-SXM4-80GB",
+    "gpu_bytes": 85123137536,
+    "precision": "BF16 autocast, FP32 stored recurrent state and optimizer",
+    "torch_threads": 2
+  },
+  "cells": 360,
+  "passed": 200,
+  "na": 40,
+  "oom": 0,
+  "failed": 120,
+  "p3_endpoints": 12,
+  "bf16_drift_diagnostic": {
+    "gated_delta": {
+      "e0": "gate L=2048: AssertionError: logits at 2112: rel=0.10111357229483835, maximum=0.2578125",
+      "e1": "gate L=2048: AssertionError: logits at 2112: rel=0.10111357229483835, maximum=0.2578125",
+      "e2": "gate L=2048: AssertionError: logits at 2112: rel=0.10111357229483835, maximum=0.2578125"
+    },
+    "hybrid_h1": {
+      "e0": "gate L=2048: AssertionError: state.10 at 2112: rel=0.056226096263455816, maximum=0.025228947401046753",
+      "e1": "gate L=2048: AssertionError: state.10 at 2112: rel=0.05523611924695462, maximum=0.019474923610687256",
+      "e2": "gate L=2048: AssertionError: state.10 at 2112: rel=0.05692566423267621, maximum=0.019061952829360962"
+    }
+  }
+}
