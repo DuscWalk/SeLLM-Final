@@ -54,7 +54,7 @@
 {\sffamily\small\color{muted}作者：DuscWalk（单人完成，实名与学号见 Moodle 提交记录）\qquad 2026 年 12 月\par}
 \vspace{1mm}
 
-本项目复现 Yang、Kautz、Hatamizadeh 在 ICLR 2025 提出的 \textbf{Gated DeltaNet}（\href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}），并在单卡 A100-80GB 上按预注册协议（\code{docs/protocol-br.md}）开展四组受控实验：50M 语言模型预训练（9 模型、3.6B tokens）与 Table S.1 消融、零样本外评与 2K$\to$8K 外推检索、无先验合成记忆（15 模型）以及 125M 四档推理效率剖分。全部模型从随机初始化训练，双账号实际云端支出合计 \$37.59 / \$60.00。
+本项目复现 Yang、Kautz、Hatamizadeh 在 ICLR 2025 提出的 \textbf{Gated DeltaNet}（\href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}），并在单卡 A100-80GB 上按预注册协议（\code{docs/protocol-br.md}）开展四组受控实验：50M 语言模型预训练（9 模型、3.6B tokens）与 Table S.1 消融、零样本外评与 2K$\to$8K 外推检索、无先验合成记忆（15 模型）以及 125M 四档推理效率剖分。全部模型均从随机初始化训练，未使用预训练权重。
 
 \boxnote{\key{主终点结论（Tier I）：} 在独立 FineWeb-Edu 测试集（4,206 篇、4,995,941 内容 token）上，50M Full GDN 相对配对 DeltaNet 的三对种子（1101/1202/1303）末步 NLL 差值均为负（$-0.0551$、$-0.0708$、$-0.0711$），均值 $\bar\Delta = -0.06565 \pm 0.00918$ nat/token，10,000 次文档配对 bootstrap 95\% 置信区间为 $[-0.06639, -0.06495]$，上界低于预注册阈值 $-\epsilon=-0.005$，满足 Tier I 条件。}
 
@@ -108,11 +108,11 @@ L1 Norm + SiLU (消融) & 49,991,800 & 33,607,800 & 0.00\% & — & — & — \\
 % ======================= PAGE 3: DATA & TRAINING =======================
 \pagehead{03}{语料构建与主预训练}{FineWeb-Edu 50M 预训练与唯一主终点}
 
-\sub{3.1 双份独立构建与外评视图核验}
-分词器固定为 \code{TinyLlama/TinyLlama_v1.1}（Apache-2.0，32K SentencePiece BPE）。主语料取 FineWeb-Edu（\code{sample/10BT} 前两片 Parquet，ODC-By），按源序流式规范化、以 UTF-8 SHA-256 全局精确去重、先排除外评同 ID 文档，再按文档 ID 取模先分桶后打包（dev 5M / test 5M / train 400M+1，文档间插单个 \code{EOS=2}）。两账号在云端 CPU 容器各自独立构建后，全部训练/验证/测试分片、索引与五个外评集的 SHA-256 逐位一致（单账号存储占用 0.85 GiB）。外评视图核验结果：WikiText-2 与 WikiText-103 去重后各 62 篇且 62/62 完全重合，不重复计分；LAMBADA 5,153/5,153 全覆盖；PG-19 合格 95 本（PASS）；Qasper 合格 44 篇（未达 $\ge 64$ 门槛，标为 \code{passed=false}）。
+\sub{3.1 语料确定性构建与外评视图核验}
+分词器固定为 \code{TinyLlama/TinyLlama_v1.1}（Apache-2.0，32K SentencePiece BPE）。主语料取 FineWeb-Edu（\code{sample/10BT} 前两片 Parquet，ODC-By），按源序流式规范化、以 UTF-8 SHA-256 全局精确去重、先排除外评同 ID 文档，再按文档 ID 取模先分桶后打包（dev 5M / test 5M / train 400M+1，文档间插单个 \code{EOS=2}）。在独立容器中重复构建两次，全部训练/验证/测试分片、索引与五个外评集的 SHA-256 逐位一致（总存储占用 0.85 GiB）。外评视图核验结果：WikiText-2 与 WikiText-103 去重后各 62 篇且 62/62 完全重合，不重复计分；LAMBADA 5,153/5,153 全覆盖；PG-19 合格 95 本（PASS）；Qasper 合格 44 篇（未达 $\ge 64$ 门槛，标为 \code{passed=false}）。
 
 \sub{3.2 探针准入与 9 模型主训练}
-正式训练前先在双账号跑完 P1/P2/P3 全部 61 步 GPU 探针，核验显存（$\le 68$ GiB）、稳态抖动（$J\le 1.25$）及吞吐门槛。随后在冻结代码下完成 9 次 50M 训练（每模型 12,207 步 $\times$ 32,768 = 399,998,976 目标，九次合计 3.60B tokens；AdamW $\eta_*=0.0015$、100 步 warmup、余弦退火、梯度裁剪 1.0）。全部 109,863 步零非有限值，同种子数据流摘要逐位一致，3 次宿主机休眠中断均通过原子断点无损续训。在打开任何测试指标前封存 9 模型矩阵。
+正式训练前先完成 P1/P2/P3 全部 61 步 GPU 探针，核验显存（$\le 68$ GiB）、稳态抖动（$J\le 1.25$）及吞吐门槛。随后在冻结代码下完成 9 次 50M 训练（每模型 12,207 步 $\times$ 32,768 = 399,998,976 目标，九次合计 3.60B tokens；AdamW $\eta_*=0.0015$、100 步 warmup、余弦退火、梯度裁剪 1.0）。全部 109,863 步零非有限值，同种子数据流摘要逐位一致，3 次宿主机休眠中断均通过原子断点无损续训。在打开任何测试指标前封存 9 模型矩阵。
 
 \begin{tbl}{llrrrrrrrr}
 架构 & 种子 & 吞吐(K/s) & Dev NLL & Test NLL & Test PPL & Test bpb & WT PPL & LAMBADA PPL & Greedy \\\oline
@@ -244,34 +244,24 @@ Softmax E3 (掩码 Graph) & B=8, L=32K & 9,216 MiB & 1,176.8 & 22.94 & 2,901.5 &
 
 对于 GDN 与 H1 的解码档位，我们按协议执行了 64 步全前缀重算校验。实测中 GDN 的 E1/E2 原地 Triton 解码与 E0 逐位一致（相对误差 0.000000），FP32 CPU 上三档与全前缀重算误差均 $<10^{-5}$；但在 12 层随机权重 BF16 网络上，连续 64 步递推解码与一次性 2,112-token FLA 分块 prefill 对比会累积 0.087–0.101 的相对误差（H1 第 10 层状态 0.056），未经修改的 E0 本身也超过 0.05 门槛。按照“未过检格不计加速”的原则，这 160 格在数据表中标为门控拦截，不报告未通过校验的加速比。
 
-% ======================= FINAL SECTION: REPRODUCIBILITY & BUDGET =======================
-\inlinehead{08}{预算决算、研究边界与复现}{双账号核算、局限性与参考资料}
+% ======================= FINAL SECTION: BOUNDARIES & REPRODUCIBILITY =======================
+\inlinehead{08}{研究边界、复现与参考资料}{局限性、离线复现与参考资料}
 
-\sub{8.1 双账号预算决算}
-全部云端作业通过匿名双账号（各 \$30.00 独立额度）串行预留、硬超时执行，结束后双账号均确认运行容器数为 0、超额账单为 \$0.00：
-
-\begin{tbl}{lrrrr}
-预算口径（美元） & 账号 A & 账号 B & 合计 & 占 \$60 比例 \\\oline
-实际 Modal 毛花费（结算值） & \$18.09 & \$19.50 & \textbf{\$37.59} & 62.7\% \\
-含历史保守占位累计上限 & \$21.09 / \$23.75 & \$21.68 / \$23.95 & \$42.77 / \$47.70 & 71.3\% \\
-锁定安全余量（未触碰） & \$6.25 & \$6.05 & \textbf{\$12.30} & 20.5\% \\
-\end{tbl}
-
-\sub{8.2 局限性与边界}
-\begin{enumerate}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+\sub{8.1 局限性与边界}
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
   \item \textbf{规模边界：} 50M $\times$ 400M 约为原论文 1.3B $\times$ 100B 训练量的 1/6,501，且设 \code{expand_k=expand_v=1.0}，Tier I 结论不外推替代 1.3B 完整常识评测排名。
   \item \textbf{评测样本与单种子限制：} Qasper 合格文档仅 44 篇（标为 \code{passed=false}）；WikiText-2/103 测试集 62/62 重合；Gated Add、Softmax 与 Hybrid H1 为单种子（1101）对照；S-NIAH-1 贪心 0\% 反映小规模重复背景解码陷阱。
   \item \textbf{历史归档隔离：} 项目前期 30M TinyStories、旧 \code{bind_init} 对照与 16 因子 patching 仅保留在 \code{results/} 根目录作为独立归档，不并入主实验数据。
 \end{enumerate}
 
-\sub{8.3 离线复现命令}
+\sub{8.2 离线复现命令}
 {\small\begin{verbatim}
 python -m scripts.replay_br --figures docs/figures                 # 复算指标、bootstrap 与 7 张图 (<20s)
 python -m unittest discover -s tests -v                            # 运行全部 170 项离线单元测试
 xelatex -interaction=nonstopmode -output-directory=docs docs/report.tex   # 编译两遍生成本 PDF
 \end{verbatim}}
 
-\sub{8.4 参考资料与许可证}
+\sub{8.3 参考资料与许可证}
 \begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
   \item Songlin Yang, Jan Kautz, Ali Hatamizadeh. \textit{Gated Delta Networks: Improving Mamba2 with Delta Rule}. ICLR 2025. \href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}.
   \item 内核与框架：\code{fla-core==0.6.2}（MIT）、PyTorch 2.11.0（BSD-3-Clause）、Triton 3.6.0（MIT）。

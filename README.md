@@ -10,7 +10,7 @@
 
 标准 Softmax 注意力在长序列推理时面临 KV 缓存随长度线性膨胀、prefill 计算呈二次增长的问题。线性递推模型把历史压缩进固定大小的状态矩阵，读写复杂度与长度无关，但受限于有限状态容量：纯累加写入无法擦除旧值，仅做全局衰减又会在清除旧记录时连带削弱无关记忆。
 
-Yang 等人在 *Gated Delta Networks: Improving Mamba2 with Delta Rule*（ICLR 2025）中将 Mamba-2 风格的逐头遗忘门与 DeltaNet 的定向纠错结合，提出 Gated DeltaNet（GDN）及交替滑动窗口混合架构 GatedDeltaNet-H1。本项目在单卡 A100-80GB 受限预算下完成 GDN 的算法级复现，并围绕四个具体问题展开受控实验：
+Yang 等人在 *Gated Delta Networks: Improving Mamba2 with Delta Rule*（ICLR 2025）中将 Mamba-2 风格的逐头遗忘门与 DeltaNet 的定向纠错结合，提出 Gated DeltaNet（GDN）及交替滑动窗口混合架构 GatedDeltaNet-H1。本项目在单卡 A100-80GB 上完成 GDN 的算法级复现，并围绕四个具体问题展开受控实验：
 
 1. 等参数、同语料、同优化器配置下，给 DeltaNet 加入逐头遗忘门能否在独立 FineWeb-Edu 测试集上稳定降低语言建模 NLL？
 2. 在长文档外推（2K→8K）和检索（1K–8K）中，遗忘门、Delta 纠错与局部滑窗分别起什么作用？
