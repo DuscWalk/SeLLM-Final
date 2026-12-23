@@ -2,7 +2,7 @@
 
 | 成员（GitHub） | 分工 |
 |---|---|
-| DuscWalk（单人完成，姓名与学号见 Moodle 提交记录） | 协议制定、算子与模型实现、语料与外评构建、预训练与消融、合成记忆实验、125M 系统画像、离线复现与报告撰写 |
+| [DuscWalk](https://github.com/DuscWalk/SeLLM-Final) | 协议制定、算子与模型实现、语料与外评构建、预训练与消融、合成记忆实验、125M 系统画像、离线复现与报告撰写 |
 
 > 2026 大模型技术基础课程大作业。所有模型从随机初始化训练，未使用预训练权重；编码与排错阶段使用了 AI 编程助手，实验设计、数值核验与结果审计均独立完成。完整报告见 [`docs/report.pdf`](docs/report.pdf)，实验协议见 [`docs/protocol-br.md`](docs/protocol-br.md)。
 

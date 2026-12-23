@@ -52,7 +52,7 @@
 \vspace{1mm}
 {\sffamily\bfseries\fontsize{20.5}{25}\selectfont Gated DeltaNet：算法复现、缩放预训练、记忆机制与 125M 推理效率研究\par}
 \vspace{1mm}
-{\sffamily\small\color{muted}作者：DuscWalk（单人完成，实名与学号见 Moodle 提交记录）\qquad 2026 年 12 月\par}
+{\sffamily\small\color{muted}作者：DuscWalk\qquad 仓库：\href{https://github.com/DuscWalk/SeLLM-Final}{https://github.com/DuscWalk/SeLLM-Final}\qquad 2026 年 12 月\par}
 \vspace{1mm}
 
 \boxnote{\key{摘要：} 本项目复现 Yang、Kautz、Hatamizadeh 在 ICLR 2025 提出的 \textbf{Gated DeltaNet}（\href{https://arxiv.org/abs/2412.06464v3}{arXiv:2412.06464v3}），独立实现逐步递推、带非零初态的扩展 WY 分块三角求解与单步 Triton 解码核，并在单卡 A100-80GB 上按预注册协议（\code{docs/protocol-br.md}）开展四组随机初始化受控实验：FineWeb-Edu 50M 预训练（9 模型、3.6B tokens）与 Table S.1 消融、零样本外评与 2K$\to$8K 外推检索、无先验合成记忆（15 模型）以及 125M E0–E3 推理剖分。主终点上，Full GDN 相对配对 DeltaNet 在 4,206 篇 FineWeb-Edu 测试文档上的三对种子 NLL 均值差为 $\bar\Delta=-0.06565\pm 0.00918$ nat/token（95\% CI $[-0.06639,-0.06495]$），满足 Tier I 门槛；其余实验分别拆解了遗忘门与 Delta 纠错在检索和干扰记忆中的分工，以及 125M 推理中缓存拷贝、掩码回退与主机调度的真实占比。}
